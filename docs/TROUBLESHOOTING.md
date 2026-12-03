@@ -3,7 +3,7 @@
 Find the message you see, then follow the fix. Run `python -m vani.app --selftest`
 (or `VaniStudioCLI.exe --selftest` for the built app) first: it checks most of
 these for you. In the app window, every error has a **Copy details** button,
-and the full text is also in `logsani.log`.
+and the full text is also in `logs\vani.log`.
 
 This page grows with every PR.
 
@@ -187,7 +187,7 @@ Run the console twin, which prints the reason:
 ```
 
 From source, run `python -m vani.app --smoke`. The last lines name the error;
-`logsani.log` has the same text. A missing `PySide6` means the venv is not
+`logs\vani.log` has the same text. A missing `PySide6` means the venv is not
 turned on (see the first section).
 
 ### An engine says "(not downloaded)"
@@ -218,6 +218,33 @@ saved and usable.
 The fonts are missing from `assets\fonts\`. The self-test shows
 `[WARN] Fonts`; see [assets/fonts/README.md](../assets/fonts/README.md).
 For the built app, rebuild after adding them.
+
+## Mantras
+
+### The engine says "(not downloaded)" or "Voice packages missing"
+
+The voice models are a separate download that needs a Hugging Face sign-in
+once (see [MODELS.md](MODELS.md), "Phase 2"). The voice packages live in
+`voice_libs\` beside the app; from source, build them with
+`.\scripts\build_voice_libs.ps1`. `--selftest` shows both lines.
+
+### Preview takes a minute before anything happens
+
+The first preview starts the voice helper and loads the model (Parler-TTS
+about 35 to 60 seconds, IndicF5 about 10). Later previews reuse it until
+another AI engine is used.
+
+### A take is cut short, or sounds wrong
+
+These models sometimes stop early or stumble. The app retries a take that is
+far too short by itself; for anything else press **Another take**. Speaking
+half-line by half-line (untick **Speak each verse in one go**) is the safest
+for long verses.
+
+### A word is pronounced wrong
+
+Add a better spelling to `pronunciations.json` beside `config.json` (see
+"Pronunciation fixes" in [MODELS.md](MODELS.md)), then make a new take.
 
 ## The .exe
 

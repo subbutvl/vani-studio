@@ -106,6 +106,31 @@ def load_fonts(scripts: bool = False) -> list[str]:
     return missing
 
 
+_script_fonts_loaded = False
+
+
+def load_script_fonts() -> list[str]:
+    """Register only the Tamil and Devanagari fonts, once (the Mantras page and the
+    japa cover). Returns the files that could not be loaded."""
+    global _script_fonts_loaded  # noqa: PLW0603
+    if _script_fonts_loaded:
+        return []
+    from PySide6.QtGui import QFontDatabase  # noqa: PLC0415
+
+    from vani.core import paths  # noqa: PLC0415
+
+    missing = [rel for rel in FONT_FILES if rel.startswith(SCRIPT_FONT_DIRS)
+               and not ((paths.fonts_dir() / rel).is_file()
+                        and QFontDatabase.addApplicationFont(str(paths.fonts_dir() / rel)) >= 0)]
+    _script_fonts_loaded = True
+    return missing
+
+
+def script_font(lang: str, px: int = SCRIPT_PX):
+    """Noto Serif Tamil for Tamil, Noto Serif Devanagari for Sanskrit and Hindi."""
+    return _font(FONT_TAMIL if lang == "ta" else FONT_DEVANAGARI, px, "regular")
+
+
 def ui_font(px: int = UI_PX, weight: str = "regular"):
     return _font(FONT_UI, px, weight)
 

@@ -12,6 +12,7 @@ from vani.engines import registry
 from vani.engines.base_engine import BaseEngine, EngineMetadata, EngineSpec, GenerationResult
 
 STEP_DELAY = {"s": 0.01}
+PY = sys.executable  # before the fake_exe fixture pretends to be VaniStudio.exe
 
 
 class FakeUiEngine(BaseEngine):
@@ -88,11 +89,11 @@ def test_theme_qss_uses_only_palette_colours():
     assert colours and {c.upper() for c in colours} <= allowed
 
 
-def test_window_has_three_pages_and_status(window):
+def test_window_has_four_pages_and_status(window):
     from vani.ui.main_window import PAGES
 
-    assert window.nav.count() == len(PAGES) == 3
-    for i in range(3):
+    assert window.nav.count() == len(PAGES) == 4
+    for i in range(4):
         window.nav.setCurrentRow(i)
         assert window.stack.currentWidget().widget() is window.page(i)
     assert window.vram_label.text()
@@ -200,3 +201,77 @@ def test_error_dialog_copy_details(qtbot):
     assert "x.wav" in dlg.message_label.text()
     dlg.copy_details()
     assert "FileNotFoundError" in QApplication.clipboard().text()
+
+
+# ---- Mantras page (fake voice helper: a tone instead of a voice) ------------------
+
+@pytest.fixture
+def mantras(window, monkeypatch):
+    from pathlib import Path
+
+    from vani.engines._tts_common import HelperTtsEngine
+    from vani.voice.client import VoiceHelper
+
+    fake = [PY, str(Path(__file__).with_name("fake_voice_helper.py"))]
+    monkeypatch.setattr(HelperTtsEngine, "_new_helper", lambda self: VoiceHelper(fake))
+    monkeypatch.setattr(HelperTtsEngine, "check_downloaded", lambda self: None)
+    window.nav.setCurrentRow(2)
+    tab = window.mantras
+    monkeypatch.setattr(tab, "toggle_play", lambda: None)  # no sound in tests
+    return tab
+
+
+def test_mantras_engines_and_voices_follow_the_language(mantras):
+    tab = mantras
+    assert tab.lang_code() == "sa" and tab.title.text() == "Gayatri mantra"
+    assert [tab.voice.itemData(i) for i in range(tab.voice.count())] == ["Aryan"]
+    tab.apply_preset(next(v for v in __import__("vani.text.presets", fromlist=["x"]).PRESETS if v.lang == "ta"))
+    assert tab.lang_code() == "ta"
+    assert tab.text.font().families()[0] == "Noto Serif Tamil"
+    assert {tab.engine.itemData(i) for i in range(tab.engine.count())} == {"indic-parler-tts", "indicf5"}
+    assert [tab.voice.itemData(i) for i in range(tab.voice.count())] == ["Jaya", "Kavitha"]
+    tab.engine.setCurrentIndex(tab.engine.findData("indicf5"))
+    assert not tab.style.isEnabled() and tab.voice.currentData() == "parler-jaya"
+    assert "verse" in tab.summary.text()
+
+
+def test_mantras_preview_then_build_reuses_the_round(mantras, qtbot, app_dir):
+    tab = mantras
+    tab.text.setPlainText("ॐ नमः शिवाय । ॐ नमः ॥")
+    tab.title.setText("Test japa")
+    tab.seed.setValue(5)
+    tab.preview()
+    assert not tab.build_btn.isEnabled() and tab.panel.cancel_btn.isEnabled()
+    qtbot.waitUntil(lambda: tab.job is None, timeout=60000)
+    assert tab.round is not None and tab.round.seed == 5 and tab.preview_wav.is_file()
+    assert tab.play_btn.isEnabled() and tab.retake_btn.isEnabled()
+    first_round = tab.round.wav
+
+    tab.repeats.setValue(3)
+    tab.gap.setValue(1.0)
+    tab.mp4.setChecked(True)
+    assert tab._round_reusable()
+    tab.build()
+    assert tab.job.gpu is False  # no new take: FFmpeg only
+    qtbot.waitUntil(lambda: tab.job is None, timeout=120000)
+    out = app_dir / "outputs" / "test_japa_3x.mp3"
+    assert out.is_file() and out.with_suffix(".mp4").is_file(), tab.result.text()
+    assert tab.round.wav == first_round
+    from mutagen.id3 import ID3
+
+    assert str(ID3(out)["TIT2"]) == "Test japa"
+
+    tab.style.setCurrentIndex(tab.style.findData("chant"))
+    assert not tab._round_reusable()  # a new style needs a new take
+
+
+def test_mantras_cancel_keeps_nothing(mantras, qtbot):
+    tab = mantras
+    tab.text.setPlainText("SLOW")  # the fake helper waits 60 s on this text
+    tab.preview()
+    qtbot.waitUntil(lambda: "Speaking" in tab.panel.stage.text() or "Take" in tab.panel.stage.text(),
+                    timeout=30000)
+    tab.cancel()
+    qtbot.waitUntil(lambda: tab.job is None, timeout=15000)
+    assert tab.preview_btn.isEnabled() and tab.round is None
+    assert tab.panel.stage.text().startswith("Cancelled")

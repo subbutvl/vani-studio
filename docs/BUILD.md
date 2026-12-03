@@ -138,4 +138,6 @@ the build, copies them back afterwards, checks every file arrived, and only then
 - `python -m vani.tools.e2e_gui` runs the full flow through the real window on
   the GPU (Rain preset, 20 s clip, 60-minute MP3 and MP4);
   `VaniStudioCLI.exe --e2e` runs the same check with the built app.
+  `VaniStudioCLI.exe --e2e-mantra` does the same for the Mantras page: it previews
+  Gayatri, then builds 108 rounds at 0.85x over a rain clip as MP3 + MP4.
 - `scripts\make_icon.py` makes `assets\icons\vani.ico` and `vani.png` from the artwork in `assets\icons\vani_source.png`. To change the icon, replace that file, run the script, and rebuild.
