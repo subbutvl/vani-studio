@@ -192,8 +192,10 @@ turned on (see the first section).
 
 ### An engine says "(not downloaded)"
 
-Its model is not in the models folder yet. Open **Settings**, press **Download
-missing models**, and wait for it to finish (or see [MODELS.md](MODELS.md)).
+Its model is not in the models folder yet. Open **Models**, pick it, press
+**Download**, and wait for it to finish (or see [MODELS.md](MODELS.md)).
+A voice model that says **Needs sign-in** needs the Hugging Face sign-in on
+the same page first.
 If you moved the models folder, check **Settings > Models folder** and restart.
 
 ### Generate seems stuck on "Loading the model"

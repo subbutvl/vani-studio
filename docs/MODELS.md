@@ -109,7 +109,8 @@ python -m vani.audio.loop_extender soundscapes\<your clip>.wav --minutes 60 --co
 Two small helper downloads come with them: `flan-t5-tokenizer` (10 MB, for
 Parler) and `vocos-24khz` (50 MB, IndicF5's vocoder).
 
-Both models are **gated**: once, open
+Both models are **gated**. The easy way is the **Models** page: **Sign in to
+Hugging Face...**, **Accept terms...**, then **Download**. By hand: once, open
 [indic-parler-tts](https://huggingface.co/ai4bharat/indic-parler-tts) and
 [IndicF5](https://huggingface.co/ai4bharat/IndicF5), click Agree, then sign in
 on this PC (a Read token is enough; never put it in a file in this project):
@@ -228,8 +229,8 @@ command switches offline mode off just for itself.)
 
 ## Already have models in `C:\Users\<you>\.cache\huggingface`?
 
-If the self-test reports a duplicate cache holding models, move them into
-`models\` (nothing is downloaded twice):
+If the self-test reports a duplicate cache holding models, press **Move into
+the models folder** on the Models page, or run this (nothing is downloaded twice):
 
 ```powershell
 python -m vani.audio.storage --adopt-default-cache

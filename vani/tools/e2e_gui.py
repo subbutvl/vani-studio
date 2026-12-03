@@ -3,6 +3,7 @@
     python -m vani.tools.e2e_gui [--minutes 60] [--engine audioldm2-base]
     VaniStudioCLI.exe --e2e            (the same check with the built app)
     VaniStudioCLI.exe --e2e-mantra     (Mantras page: Gayatri 108x at 0.85x over rain, MP3 + MP4)
+    VaniStudioCLI.exe --e2e-models     (Models page: delete IndicF5, download it again, Test it)
 
 Presses the same buttons a person would: Rain preset -> Generate (20 s) ->
 Use in Loop Extender -> cover + MP4 -> Build track. Prints timings, peak GPU
@@ -22,6 +23,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--minutes", type=int, default=60)
     ap.add_argument("--engine", default="audioldm2-base")
     ap.add_argument("--mantra", action="store_true", help="check the Mantras page instead")
+    ap.add_argument("--models", action="store_true", help="check the Models page instead")
     a = ap.parse_args(argv)
 
     from PySide6.QtCore import QEventLoop, QTimer
@@ -52,6 +54,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if a.mantra:
         return _mantra(win, wait_until)
+    if a.models:
+        return _models(win, wait_until)
 
     tab = win.soundscape
     tab.apply_preset(PRESETS[0])
@@ -82,6 +86,44 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Loop + MP4: {time.monotonic() - t1:.1f} s ({loop.panel.stage.text()})")
     print(loop.result.text())
     ok = loop.last_output is not None and loop.last_output.is_file()
+    win.close()
+    print("PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
+def _models(win, wait_until, engine_id: str = "indicf5") -> int:
+    from PySide6.QtWidgets import QMessageBox
+
+    from vani.audio.storage import human
+    from vani.models import catalog
+
+    win.nav.setCurrentRow(3)
+    tab = win.models
+    tab.toggle_play = lambda: None
+    tab.select(engine_id)
+    before = tab.selected()
+    print(f"{before.name}: {before.status}, {human(before.size_bytes)}")
+    QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes)  # the confirm
+    if before.size_bytes:
+        tab.delete_btn.click()
+        print("After delete:", catalog.row(engine_id).status, "|", tab.panel.stage.text())
+    tab.select(engine_id)
+    t0 = time.monotonic()
+    tab.download_btn.click()
+    wait_until(lambda: tab.job is None, 3600)
+    after = catalog.row(engine_id)
+    print(f"Download: {time.monotonic() - t0:.0f} s -> {after.status}, {human(after.size_bytes)} "
+          f"(was {human(before.size_bytes)})")
+    tab.select(engine_id)
+    t1 = time.monotonic()
+    tab.test_btn.click()
+    wait_until(lambda: tab.job is None, 900)
+    print(f"Test: {time.monotonic() - t1:.0f} s ({tab.panel.stage.text()}), clip {tab.test_wav}")
+    from vani.core.model_manager import read_vram
+
+    ok = after.ready and tab.test_wav is not None and tab.panel.stage.text().startswith("Test passed")
+    print("Engine loaded after the test:", win._mm().current_engine_id if win._mm() else None,
+          "| GPU:", read_vram().summary())
     win.close()
     print("PASS" if ok else "FAIL")
     return 0 if ok else 1

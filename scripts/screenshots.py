@@ -73,6 +73,9 @@ def main() -> int:
     bar.setValue(bar.maximum())
     snap("mantras_track")
     win.nav.setCurrentRow(3)
+    win.models.select("indic-parler-tts")
+    snap("models")
+    win.nav.setCurrentRow(4)
     snap("settings")
     win.close()
     return 0

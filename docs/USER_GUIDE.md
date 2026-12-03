@@ -8,7 +8,7 @@ Before you start, you need:
 
 - the app built (`dist\VaniStudio\VaniStudio.exe`, see [BUILD.md](BUILD.md))
   or the source set up (see [SETUP.md](SETUP.md));
-- the AI models downloaded once (Settings has a button for that, or see
+- the AI models downloaded once (the Models page has a button for that, or see
   [MODELS.md](MODELS.md)).
 
 ## Open the app
@@ -24,8 +24,8 @@ Before you start, you need:
   python -m vani.app
   ```
 
-The window has four pages on the left: **Soundscapes**, **Loop Extender**,
-**Mantras** and **Settings**. Shortcuts: `Ctrl+1` to `Ctrl+4` switch pages, and
+The window has five pages on the left: **Soundscapes**, **Loop Extender**,
+**Mantras**, **Models** and **Settings**. Shortcuts: `Ctrl+1` to `Ctrl+5` switch pages, and
 `Ctrl+L` shows or hides the log at the bottom.
 
 The status bar at the bottom shows what is running, which AI model is loaded,
@@ -122,7 +122,34 @@ Every round is the same take, repeated exactly, so round 108 sounds like round
 1. If a word comes out wrong, see "Pronunciation fixes" in
 [MODELS.md](MODELS.md).
 
-## 4. Settings
+## 4. Models
+
+![Models page](images/models.png)
+
+Every AI model the app can use is listed with what it is for, its status, its
+size on disk, the GPU memory it needs and its licence. Pick one, then:
+
+- **Download** fetches it (or **Resume download** after a break; finished files
+  are kept). The progress bar moves file by file; **Cancel** stops after the
+  current file.
+- **Test** loads it, makes a 5 s clip or speaks one line, plays it, and unloads
+  it again.
+- **Delete...** frees its disk space, after asking. You can download it again
+  any time.
+- **Open folder** shows its files in Explorer.
+
+**The voice models are gated.** Once: press **Sign in to Hugging Face...**. A
+separate window opens with Hugging Face's own sign-in. Paste a Read token from
+[huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) there
+(Vani Studio never sees it). Then pick each voice model, press **Accept
+terms...**, agree on its page, and press **Download**.
+
+**Disk use** shows the models' total size, the temporary files (with **Clear
+temporary files**) and the free disk space. If models sit in the default
+Hugging Face cache in your user profile, **Move into the models folder** moves
+them, so nothing is downloaded twice.
+
+## 5. Settings
 
 ![Settings page](images/settings.png)
 
@@ -135,10 +162,6 @@ Every round is the same take, repeated exactly, so round 108 sounds like round
 - **Delete temporary files when a job is done:** keep this on.
 - **Work offline:** the app never uses the network. It turns on by itself once
   all models are downloaded.
-- **Models and disk use** lists each model, its licence and size, the space
-  used by temporary files, and the free disk space. **Download missing
-  models** fetches what is missing (it resumes if the network drops); **Clear
-  temporary files** frees the `temp\` folder.
 
 ## When something goes wrong
 

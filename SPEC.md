@@ -288,7 +288,7 @@ JobPanel(pausable=True)                  # bar, stage, elapsed; signals pause_cl
 QtLogBridge()                            # logging.Handler -> .signal.message(str) on the UI thread
 
 # main_window.py
-PAGES = ("Soundscapes", "Loop Extender", "Mantras", "Settings")   # Mantras added in P2-4
+PAGES = ("Soundscapes", "Loop Extender", "Mantras", "Models", "Settings")   # Mantras P2-4, Models P3-1
 MainWindow(runner=None, model_manager_factory=None)
   .nav, .stack, .page(i), .soundscape, .loop, .settings   # pages built on first show
   .log_view (dock, Ctrl+L), status bar: job_label, engine_label, vram_label, disk_label (every 2 s)
@@ -438,3 +438,23 @@ MantraTab(runner, model_manager_factory=None)
 Rounds live in temp/<job>/; the track goes to outputs/<title>_<N>x.<fmt> (never overwritten,
 `_2`, `_3`...), with `<title>_<N>x.cover.png` when no cover is chosen. Build releases the GPU
 before the FFmpeg work. UI tests use the fake voice helper (tests/fake_voice_helper.py).
+
+## 3.1 Model catalog and Models page — Frozen (P3-1)
+
+```python
+# vani/models/catalog.py   no torch, no network (except download)
+ModelRow(engine_id, name, kind, status, size_bytes, download_gb, est_vram_gb, licence, builtin,
+         source, folders, gated, problem)       # status: Ready | Not downloaded | Partly downloaded |
+                                                #   Needs sign-in | Broken | Folder missing
+catalog() -> list[ModelRow]; row(engine_id)     # built-ins (ENGINE_DOWNLOADS) then registry entries
+download(engine_id, progress, cancel, log)      # the engine's missing parts; offline mode restored after
+delete(engine_id, loaded_engine_id=None) -> int # unmarks the download record; never outside models/
+hf_signed_in() -> bool                          # ~/.cache/huggingface/token exists; never read
+open_hf_login()                                 # new console: VaniStudioCLI.exe --hf-login (huggingface_hub.login)
+duplicate_cache() -> list[str]                  # repos in the default cache not in models/hf
+# vani/ui/models_tab.py  ModelsTab(runner, model_manager_factory=None): refresh, select(engine_id),
+#   download_selected, test_selected (GPU job; release_all after), delete_selected (confirm), sign_in
+```
+
+Settings keeps folders, GPU limit, temp purge and offline mode. `--e2e-models` deletes IndicF5,
+downloads it again and tests it through the window.
