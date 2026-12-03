@@ -7,7 +7,9 @@ imports the voice libraries (nor torch, for these engines).
 
 from __future__ import annotations
 
+import logging
 import time
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -16,6 +18,23 @@ from vani.core.cancel import CancelToken, ProgressFn, no_progress
 from vani.engines._hf_common import ModelNotDownloaded, OUTPUT_SR, pick_seed
 from vani.engines.base_engine import BaseEngine, TtsRequest, TtsResult
 from vani.text import indic
+
+
+log = logging.getLogger(__name__)
+
+MAX_RETRIES = 2
+# Measured: Parler and IndicF5 take about 0.1 s per letter, and 0.07 s even at
+# speed 1.5. Under 0.03 s per letter is a broken take, not fast speech.
+MIN_SECONDS_PER_LETTER = 0.03
+
+
+def letters(text: str) -> int:
+    """Letters plus vowel signs (Devanagari/Tamil vowel signs are marks, not letters)."""
+    return sum(1 for c in text if unicodedata.category(c)[0] in "LM")
+
+
+def min_seconds(text: str) -> float:
+    return MIN_SECONDS_PER_LETTER * letters(text)
 
 
 class HelperTtsEngine(BaseEngine):
@@ -88,10 +107,22 @@ class HelperTtsEngine(BaseEngine):
         out = paths.job_temp_dir(job_id) / f"{self.spec.id}_{seed}_{uuid.uuid4().hex[:6]}.wav"
         progress(0, "Speaking")
         start = time.monotonic()
-        reply = self._helper.request({"cmd": "speak", "text": req.text, "lang": req.lang, "seed": seed,
-                                      "out": str(out), **self.build_request(req)}, cancel=cancel)
+        extra = self.build_request(req)
+        min_s = min_seconds(req.text)
+        retries = 0
+        while True:
+            reply = self._helper.request({"cmd": "speak", "text": req.text, "lang": req.lang, "seed": seed,
+                                          "out": str(out), **extra}, cancel=cancel)
+            # These models sometimes stop after a syllable or two (seen with Parler on
+            # long verses). Far too short for the text means try again with another seed.
+            if float(reply["seconds"]) >= min_s or retries >= MAX_RETRIES:
+                break
+            log.info("Clip %.2f s is too short for %d letters (min %.2f s): retrying",
+                     float(reply["seconds"]), letters(req.text), min_s)
+            retries += 1
+            seed += 7919
         progress(100, "Done")
         return TtsResult(Path(reply["path"]), float(reply["seconds"]), {
-            "engine": self.spec.id, "voice": req.voice, "style": req.style, "seed": seed,
+            "engine": self.spec.id, "voice": req.voice, "style": req.style, "seed": seed, "retries": retries,
             "sample_rate": OUTPUT_SR, "seconds_taken": round(time.monotonic() - start, 1),
             "peak_vram_gb": reply.get("vram", {}).get("peak_gb"), "job_id": job_id})

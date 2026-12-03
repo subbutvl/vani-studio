@@ -46,6 +46,8 @@ def main() -> int:
                 reply({"ok": False, "error": "IndicF5 needs a reference voice clip.", "kind": "bad_request"})
                 continue
             secs = 0.05 * len(text)
+            if text.startswith("STOPS-EARLY") and (req.get("seed") or 0) < 1000:
+                secs = 0.05  # like a model that gives up after a syllable
             t = np.arange(int(secs * 44100)) / 44100
             tone = (0.3 * np.sin(2 * np.pi * (220 + (req.get("seed") or 0) % 200) * t)).astype(np.float32)
             sf.write(req["out"], np.stack([tone, tone], 1), 44100, subtype="PCM_16")
