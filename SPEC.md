@@ -396,6 +396,29 @@ TtsResult(wav_path, seconds, meta)
 `recite_cli`, behind `--recite TEXT --lang sa|hi|ta [--engine --voice --style --speed
 --takes --whole-verse --seed]`.
 
+File names: `{verse}_{engine}_{lang}_{style (Parler) | voice (IndicF5)}_s{seed}.wav`.
+
 Exe: `voice_libs/` is copied beside the exe. `packaging/voice_modules.txt` and
 `voice_dists.txt` (from `scripts/trace_voice_modules.py`) list the stdlib/app modules
 and package metadata the helper imports from outside voice_libs; `vani.spec` adds them.
+
+## 2.3 Japa track — Frozen (P2-3)
+
+```python
+# vani/audio/recitation.py   FFmpeg only, no AI: 108 rounds cost one recitation
+RecitationSpec(round_wav, speed=0.85, repeats=1, gap_s=2.0, bed=None, bed_db=-22.0,
+               lead_in_s=3.0, tail_s=6.0, out_format="mp3", loudness_lufs=-16.0,
+               true_peak_db=-1.5, mp3_kbps=320)        # speed 0.75-1.0, repeats 1-108
+build_recitation(spec, dst, progress, cancel) -> Path
+make_track(spec, dst, title, cover=None, subtitle="", mp4=False, ...) -> TrackResult(audio, cover, mp4, seconds)
+default_cover(title, dst, subtitle="") -> Path   # Qt, so Devanagari and Tamil are shaped
+```
+
+1. atempo (pitch kept) when speed < 1, then the round is trimmed to the voice (20 ms margin)
+   and a gap of silence added. 2. `-stream_loop` repeats round+gap sample-exactly; the last
+   gap is dropped, lead-in and tail added. 3. The bed is made by `extend_loop` to the full
+   length (fades in over the lead-in, out over the tail) and set to voice LUFS + bed_db.
+4. One loudness measurement of the mix, then a linear gain to -16 LUFS and a limiter at
+   -1.5 dB (not loudnorm's second pass, which turns dynamic and lifts the bed). MP3 gets
+   ID3 title and cover. `--recite` builds the track when `--takes` is 1; for IndicF5 the
+   speed is the voice's own pace and no atempo is used.

@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from pathlib import Path
 
 from vani import __version__
 
@@ -57,7 +58,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--whole-verse", action="store_true",
                         help="with --recite: speak each verse in one go instead of half-line by half-line")
     parser.add_argument("--speed", type=float, default=1.0,
-                        help="with --recite --engine indicf5: its own pace, 0.5-1.5 (0.85 = a little slower)")
+                        help="with --recite: 0.75-1.0 (0.85 = a little slower; pitch is kept)")
+    parser.add_argument("--repeats", type=int, default=1, help="with --recite: japa rounds, 1-108")
+    parser.add_argument("--gap", type=float, default=2.0, help="with --recite: seconds of silence between rounds")
+    parser.add_argument("--bed", type=Path, help="with --recite: a soundscape clip to play under the voice")
+    parser.add_argument("--bed-db", type=float, default=-22.0,
+                        help="with --recite --bed: soundscape level under the voice, in dB (default -22)")
+    parser.add_argument("--cover", type=Path, help="with --recite: cover image (default: a plain ॐ cover)")
+    parser.add_argument("--title", help="with --recite: track title (default: the preset name or first line)")
+    parser.add_argument("--mp4", action="store_true", help="with --recite: also a still-image MP4 for YouTube")
+    parser.add_argument("--format", choices=["mp3", "wav", "flac"], default="mp3",
+                        help="with --recite: the track's format (default mp3, 320 kbps)")
     parser.add_argument("--voice-helper", action="store_true", help=argparse.SUPPRESS)  # internal
     parser.add_argument("--seconds", type=float, default=20, help="clip length, 5-30 (with --generate)")
     parser.add_argument("--variations", type=int, default=1, help="1-3 (with --generate)")
@@ -105,7 +116,8 @@ def main(argv: list[str] | None = None) -> int:
         from vani.voice.recite import recite_cli  # noqa: PLC0415
 
         return recite_cli(args.recite, args.lang, args.engine, args.voice, args.style, args.seed,
-                          args.takes, args.whole_verse, args.speed)
+                          args.takes, args.whole_verse, args.speed, args.repeats, args.gap, args.bed,
+                          args.bed_db, args.cover, args.title, args.mp4, args.format)
 
     if args.e2e:
         from vani.tools import e2e_gui  # noqa: PLC0415

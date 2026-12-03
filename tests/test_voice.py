@@ -223,6 +223,45 @@ def test_file_stem_keeps_vowel_signs():
     assert rc.file_stem("॥ १ ॥") == "१" and rc.file_stem("।।") == "recitation"
 
 
+def test_take_names_carry_style_or_voice():
+    calm = rc.take_name("x", rc.ReciteOptions("t", "sa", style="calm"), 5)
+    chant = rc.take_name("x", rc.ReciteOptions("t", "sa", style="chant"), 5)
+    f5 = rc.take_name("x", rc.ReciteOptions("t", "ta", engine="indicf5", voice="parler-jaya"), 5)
+    assert calm != chant and "chant" in chant and "parler_jaya" in f5
+
+
+def test_recite_cli_builds_a_japa_track(fake_helper, tmp_path, capsys):
+    import soundfile as sf_
+
+    from vani.audio import ffmpeg_tools
+    from vani.voice.recite import recite_cli
+
+    t = np.arange(20 * 44100) / 44100
+    rain = (0.05 * np.random.default_rng(1).standard_normal(t.size)).astype(np.float32)
+    bed = tmp_path / "rain.wav"
+    sf_.write(bed, np.stack([rain, rain], 1), 44100)
+    rc_code = recite_cli("Gayatri mantra", "sa", style="chant", seed=3, speed=0.85, repeats=3, gap=1.0,
+                         bed=bed, mp4=True)
+    out = capsys.readouterr().out
+    assert rc_code == 0, out
+    track = Path(next(line.split("  ")[0][7:] for line in out.splitlines() if line.startswith("Track: ")))
+    assert track.suffix == ".mp3" and "_chant_" in track.name and track.name.endswith("_3x.mp3")
+    assert track.with_suffix(".mp4").is_file() and track.with_suffix(".cover.png").is_file()
+    from mutagen.id3 import ID3
+
+    tags = ID3(track)
+    assert str(tags["TIT2"]) == "Gayatri mantra" and tags.getall("APIC")
+    assert float(ffmpeg_tools.loudnorm_measure(track)["input_i"]) == pytest.approx(-16, abs=1)
+
+
+def test_recite_cli_rejects_bad_track_settings(capsys):
+    from vani.voice.recite import recite_cli
+
+    assert recite_cli("Gayatri mantra", "sa", speed=0.5) == 2
+    assert recite_cli("Gayatri mantra", "sa", repeats=200) == 2
+    assert "Repeats" in capsys.readouterr().out
+
+
 def test_recite_cli_needs_lang():
     from vani import app
 
