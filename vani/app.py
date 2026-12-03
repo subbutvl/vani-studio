@@ -82,6 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--e2e-mantra", action="store_true", help=argparse.SUPPRESS)  # developer check
     parser.add_argument("--e2e-models", action="store_true", help=argparse.SUPPRESS)  # developer check
     parser.add_argument("--e2e-voices", action="store_true", help=argparse.SUPPRESS)  # developer check
+    parser.add_argument("--e2e-byom", action="store_true", help=argparse.SUPPRESS)  # developer check
     parser.add_argument("--hf-login", action="store_true",
                         help="sign in to Hugging Face once, for the gated voice models")
     parser.add_argument("--minutes", type=int, default=60, help=argparse.SUPPRESS)
@@ -140,6 +141,11 @@ def main(argv: list[str] | None = None) -> int:
         from vani.tools import e2e_gui  # noqa: PLC0415
 
         return e2e_gui.main(["--voices"])
+
+    if args.e2e_byom:
+        from vani.tools import e2e_gui  # noqa: PLC0415
+
+        return e2e_gui.main(["--byom"])
 
     if args.e2e_mantra:
         from vani.tools import e2e_gui  # noqa: PLC0415

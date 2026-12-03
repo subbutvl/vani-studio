@@ -23,7 +23,7 @@ class MusicGenEngine(BaseEngine):
     def get_metadata(self) -> EngineMetadata:
         return EngineMetadata(id=self.spec.id, display_name=self.spec.display_name or "MusicGen Small",
                               domain="soundscape", sample_rate=hf.OUTPUT_SR, max_seconds=30.0,
-                              est_vram_gb=2.5, license="CC-BY-NC 4.0")
+                              est_vram_gb=self.spec.est_vram_gb or 2.5, license=self.spec.license or "CC-BY-NC 4.0")
 
     def load(self, device: str = "cuda", dtype: str = "float16") -> None:
         kwargs = hf.prepare_hf()
@@ -75,7 +75,7 @@ class MusicGenEngine(BaseEngine):
                                         stopping_criteria=StoppingCriteriaList([Watch()]))
         cancel.check()
         progress(97, "Saving clips")
-        clips = [a[0].float().cpu().numpy() for a in audio]  # (batch, channels, samples)
+        clips = [a.float().cpu().numpy() for a in audio]  # (batch, channels, samples); stereo variants keep both
         wavs = hf.write_wavs(clips, self.native_sr, job_id, hf.safe_name(req.prompt))
         progress(100, "Done")
         return GenerationResult(wavs, hf.OUTPUT_SR, req.seconds, {

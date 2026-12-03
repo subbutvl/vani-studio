@@ -41,6 +41,10 @@ def _downloaded(engine_id: str) -> bool:
     try:
         from vani.tools import download_models as dm  # noqa: PLC0415
 
+        if engine_id not in TTS_ENGINES:  # your own model: ready when its files are there
+            from vani.models import catalog  # noqa: PLC0415
+
+            return catalog.row(engine_id).ready
         return all(dm.is_downloaded(dm.by_id(i)) for i in TTS_ENGINES[engine_id][2])
     except Exception:  # noqa: BLE001
         return False
@@ -316,8 +320,8 @@ class MantraTab(QWidget):
 
         lang = self.lang_code()
         current = select or self.profile.currentData()
-        downloaded = {eid: _downloaded(eid) for eid in TTS_ENGINES}
         every = vp.list_profiles(lang)
+        downloaded = {eid: _downloaded(eid) for eid in {p.engine for p in every}}
         self.profiles = [p for p in every if not p.builtin] + [p for p in every if p.builtin]
         self.profile.blockSignals(True)
         self.profile.clear()

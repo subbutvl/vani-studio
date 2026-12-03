@@ -54,7 +54,14 @@ class VoiceProfile:
 
     @property
     def engine_name(self) -> str:
-        return ENGINE_NAMES.get(self.engine, self.engine)
+        if self.engine in ENGINE_NAMES:
+            return ENGINE_NAMES[self.engine]
+        try:
+            from vani.engines import registry  # noqa: PLC0415
+
+            return registry.get_spec(self.engine).display_name or self.engine
+        except Exception:  # noqa: BLE001
+            return self.engine
 
     @property
     def label(self) -> str:
@@ -70,7 +77,7 @@ class VoiceProfile:
 
     def tts_fields(self) -> dict:
         """voice, style and description for TtsRequest / ReciteOptions."""
-        if self.engine == PARLER:
+        if self.engine != INDICF5:  # Parler, built-in or your own Parler model
             return {"voice": self.speaker, "style": self.style or "calm", "description": self.description}
         return {"voice": self.voice, "style": "calm", "description": None}
 
@@ -87,6 +94,12 @@ def _builtin() -> list[VoiceProfile]:
             for style in STYLES:
                 out.append(VoiceProfile(f"parler-{sp.lower()}-{style}", f"{sp}, {style}", PARLER, lang,
                                         speaker=sp, style=style, builtin=True))
+    for spec in own_parler_models():  # your own Parler models: every speaker and style too
+        for lang in spec.languages:
+            for sp in SPEAKERS.get(lang, ()):
+                for style in STYLES:
+                    out.append(VoiceProfile(f"{spec.id}-{sp.lower()}-{style}", f"{sp}, {style}", spec.id, lang,
+                                            speaker=sp, style=style, builtin=True))
     for v in builtin_voices():
         sp = v.removeprefix("parler-").capitalize()
         lang = next(lg for lg, names in SPEAKERS.items() if sp in names)
@@ -95,6 +108,18 @@ def _builtin() -> list[VoiceProfile]:
             out.append(VoiceProfile(f"indicf5-{v}" + ("" if lg == lang else f"-{lg}"), f"{sp}, copied voice",
                                     INDICF5, lg, voice=v, builtin=True))
     return out
+
+
+def own_parler_models() -> list:
+    """Parler-TTS models you added (BYOM), turned on."""
+    from vani.engines import registry  # noqa: PLC0415
+
+    return [s for s in registry.list_specs() if s.domain == "tts" and not registry.is_builtin(s.id)
+            and s.class_path.endswith(":ParlerTtsEngine")]
+
+
+def is_parler(engine: str) -> bool:
+    return engine == PARLER or engine in {s.id for s in own_parler_models()}
 
 
 # ---------- your profiles ----------
@@ -114,7 +139,7 @@ def _load_own() -> list[VoiceProfile]:
     names = {f.name for f in fields(VoiceProfile)}
     out = []
     for d in raw:
-        if isinstance(d, dict) and d.get("id") and d.get("engine") in ENGINE_NAMES:
+        if isinstance(d, dict) and d.get("id") and (d.get("engine") in ENGINE_NAMES or is_parler(d.get("engine"))):
             out.append(VoiceProfile(**{k: v for k, v in d.items() if k in names and k != "builtin"}))
     return out
 
@@ -195,7 +220,7 @@ def validate(p: VoiceProfile) -> None:
         raise ValueError("Give the voice a name.")
     if not 0.75 <= p.speed <= 1.0:
         raise ValueError("Speed must be 0.75 to 1.0.")
-    if p.engine == PARLER:
+    if is_parler(p.engine):
         if p.lang not in SPEAKERS or p.speaker not in SPEAKERS[p.lang]:
             raise ValueError(f"Pick a Parler speaker for {indic.LANGS.get(p.lang, p.lang)}.")
         if p.description:

@@ -13,9 +13,9 @@ import shutil
 import uuid
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QMessageBox, QTreeWidget, QTreeWidgetItem,
+from PySide6.QtWidgets import (QDialog, QHBoxLayout, QHeaderView, QMessageBox, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
 from vani.core import paths
@@ -30,6 +30,8 @@ TEST_PROMPT = "gentle rain on leaves, calm"
 
 
 class ModelsTab(QWidget):
+    models_changed = Signal()  # added, removed, turned on or off, downloaded or deleted
+
     def __init__(self, runner, model_manager_factory=None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("page")
@@ -57,6 +59,10 @@ class ModelsTab(QWidget):
         head.addStretch(1)
         self.refresh_btn = button("Refresh", "secondary")
         self.refresh_btn.clicked.connect(self.refresh)
+        self.add_btn = button("Add model...", "secondary",
+                              "Your own AudioLDM 2, MusicGen or Parler-TTS model: a folder or a Hugging Face repo")
+        self.add_btn.clicked.connect(self.add_model)
+        head.addWidget(self.add_btn)
         head.addWidget(self.refresh_btn)
         lay.addLayout(head)
         self.tree = QTreeWidget()
@@ -92,6 +98,14 @@ class ModelsTab(QWidget):
                   self.terms_btn):
             actions.addWidget(b)
         actions.addStretch(1)
+        self.edit_btn = button("Edit...", "secondary", "Rename it, or change the languages a voice model speaks")
+        self.edit_btn.clicked.connect(self.edit_selected)
+        self.toggle_btn = button("Turn off", "secondary", "Hide it from the other pages without removing it")
+        self.toggle_btn.clicked.connect(self.toggle_selected)
+        self.remove_btn = button("Remove", "secondary", "Take it out of the app; its files stay (Delete removes them)")
+        self.remove_btn.clicked.connect(self.remove_selected)
+        for b in (self.edit_btn, self.toggle_btn, self.remove_btn):
+            actions.addWidget(b)
         lay.addLayout(actions)
         self.panel = JobPanel(pausable=False)
         self.panel.cancel_clicked.connect(self.cancel)
@@ -209,7 +223,12 @@ class ModelsTab(QWidget):
         self.delete_btn.setToolTip("Wait for the running job to finish" if others_busy else "")
         self.folder_btn.setEnabled(r is not None and any(f.is_dir() for f in r.folders))
         self.terms_btn.setVisible(r is not None and r.gated)
-        for b in (self.refresh_btn, self.adopt_btn, self.clear_temp_btn, self.signin_btn):
+        own = r is not None and not r.builtin
+        for b in (self.edit_btn, self.toggle_btn, self.remove_btn):
+            b.setVisible(own)
+            b.setEnabled(own and not busy and not others_busy)
+        self.toggle_btn.setText("Turn on" if own and not r.enabled else "Turn off")
+        for b in (self.refresh_btn, self.adopt_btn, self.clear_temp_btn, self.signin_btn, self.add_btn):
             b.setEnabled(not busy)
         if r is None:
             self.detail.setText("")
@@ -222,6 +241,12 @@ class ModelsTab(QWidget):
                          "(Accept terms...), then press Download.")
         if r.ready and r.est_vram_gb:
             lines.append(f"Needs about {r.est_vram_gb:.1f} GB of GPU memory while in use.")
+        if r.status == catalog.TURNED_OFF:
+            lines.append("Turned off: the other pages do not offer it. Press Turn on to use it again.")
+        if not r.builtin and r.languages:
+            from vani.text import indic  # noqa: PLC0415
+
+            lines.append("Speaks " + ", ".join(indic.LANGS.get(x, x) for x in r.languages) + ".")
         self.detail.setText(" ".join(lines))
 
     # ---------- actions ----------
@@ -265,7 +290,8 @@ class ModelsTab(QWidget):
                 engine = mm.acquire(eid)
                 cancel.check()
                 if kind == "tts":
-                    lang = next((x for x in getattr(engine, "languages", ()) if x in TEST_TEXT), "hi")
+                    langs = getattr(engine, "speaks", getattr(engine, "languages", ()))
+                    lang = next((x for x in langs if x in TEST_TEXT), "hi")
                     res = engine.synthesize(TtsRequest(TEST_TEXT[lang], lang, seed=1), scaled(progress, 30, 95),
                                             cancel, job_id=job_tag)
                     wav = res.wav_path
@@ -300,6 +326,67 @@ class ModelsTab(QWidget):
         self.panel.finish("Downloaded")
         log.info("Downloaded %s", eid)
         self.refresh()
+        self.models_changed.emit()
+
+    # ---------- your own models ----------
+    def add_model(self) -> None:
+        from vani.ui.add_model_dialog import AddModelDialog  # noqa: PLC0415
+
+        dlg = AddModelDialog(self.runner, self)
+        if dlg.exec() != QDialog.DialogCode.Accepted or dlg.spec is None:
+            return
+        self.refresh()
+        self.select(dlg.spec.id)
+        self.models_changed.emit()
+        self.test_selected()  # load it once now, so a model that does not run is found at once
+
+    def edit_selected(self) -> None:
+        from vani.ui.add_model_dialog import EditModelDialog  # noqa: PLC0415
+
+        r = self.selected()
+        if r is None or r.builtin:
+            return
+        if EditModelDialog(r, self).exec() == QDialog.DialogCode.Accepted:
+            self.refresh()
+            self.models_changed.emit()
+
+    def toggle_selected(self) -> None:
+        from vani.models import byom  # noqa: PLC0415
+
+        r = self.selected()
+        if r is None or r.builtin:
+            return
+        mm = self._model_manager()
+        if r.enabled and mm.current_engine_id == r.engine_id:
+            mm.release_all()
+        byom.set_enabled(r.engine_id, not r.enabled)
+        log.info("%s %s", "Turned off" if r.enabled else "Turned on", r.engine_id)
+        self.refresh()
+        self.models_changed.emit()
+
+    def remove_selected(self) -> None:
+        from vani.models import byom  # noqa: PLC0415
+
+        r = self.selected()
+        if r is None or r.builtin:
+            return
+        answer = QMessageBox.question(self, f"Remove {r.name}?",
+                                      "It will no longer be offered in the app. Its files stay where they are; "
+                                      "press Delete... first if you also want them gone.")
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        mm = self._model_manager()
+        if mm.current_engine_id == r.engine_id:
+            mm.release_all()
+        try:
+            byom.remove(r.engine_id)
+        except (KeyError, OSError) as exc:
+            show_error(self, "Could not remove the model", exc)
+            return
+        log.info("Removed %s from the registry", r.engine_id)
+        self.panel.finish(f"Removed {r.name}", full=False)
+        self.refresh()
+        self.models_changed.emit()
 
     def _test_done(self, result) -> None:
         wav, peak = result
@@ -352,6 +439,7 @@ class ModelsTab(QWidget):
         log.info("Deleted %s (%s freed)", r.engine_id, human(freed))
         self.panel.finish(f"Deleted {r.name}: {human(freed)} freed", full=False)
         self.refresh()
+        self.models_changed.emit()
 
     def open_selected_folder(self) -> None:
         r = self.selected()

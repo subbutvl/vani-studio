@@ -42,8 +42,8 @@ class ParlerTtsEngine(HelperTtsEngine):
 
     def get_metadata(self) -> EngineMetadata:
         return EngineMetadata(id=self.spec.id, display_name=self.spec.display_name or "Indic Parler-TTS",
-                              domain="tts", sample_rate=44100, max_seconds=30.0, est_vram_gb=2.6,
-                              license="Apache-2.0")
+                              domain="tts", sample_rate=44100, max_seconds=30.0, est_vram_gb=self.spec.est_vram_gb or 2.6,
+                              license=self.spec.license or "Apache-2.0")
 
     @staticmethod
     def default_voice(lang: str) -> str:
@@ -52,7 +52,7 @@ class ParlerTtsEngine(HelperTtsEngine):
     def validate_tts(self, req: TtsRequest) -> None:
         super().validate_tts(req)
         every = {s for names in SPEAKERS.values() for s in names}
-        if req.voice and req.voice not in every:
+        if req.voice and req.voice not in every and self.model_path() is None:
             raise ValueError(f"Unknown Parler voice {req.voice!r}. Voices: "
                              + "; ".join(f"{k}: {', '.join(v)}" for k, v in SPEAKERS.items()))
         if req.description:

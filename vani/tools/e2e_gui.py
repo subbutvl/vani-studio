@@ -4,6 +4,8 @@
     VaniStudioCLI.exe --e2e            (the same check with the built app)
     VaniStudioCLI.exe --e2e-mantra     (Mantras page: Gayatri 108x at 0.85x over rain, MP3 + MP4)
     VaniStudioCLI.exe --e2e-models     (Models page: delete IndicF5, download it again, Test it)
+    VaniStudioCLI.exe --e2e-byom       (Models page: add MusicGen Stereo Small from Hugging Face, Test it,
+                                        use it on the Soundscapes page; a .bin-only model is refused)
     VaniStudioCLI.exe --e2e-voices     (Voices page: a Parler voice in own words, a short recording that
                                         is refused, a copied IndicF5 voice; each used on the Mantras page)
 
@@ -27,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mantra", action="store_true", help="check the Mantras page instead")
     ap.add_argument("--models", action="store_true", help="check the Models page instead")
     ap.add_argument("--voices", action="store_true", help="check the Voices page instead")
+    ap.add_argument("--byom", action="store_true", help="check Add model instead")
     a = ap.parse_args(argv)
 
     from PySide6.QtCore import QEventLoop, QTimer
@@ -61,6 +64,8 @@ def main(argv: list[str] | None = None) -> int:
         return _models(win, wait_until)
     if a.voices:
         return _voices(win, wait_until)
+    if a.byom:
+        return _byom(win, wait_until)
 
     tab = win.soundscape
     tab.apply_preset(PRESETS[0])
@@ -96,13 +101,105 @@ def main(argv: list[str] | None = None) -> int:
     return 0 if ok else 1
 
 
+def _byom(win, wait_until, repo: str = "facebook/musicgen-stereo-small") -> int:
+    """Add a MusicGen variant from Hugging Face on the Models page, Test it, use it on the
+    Soundscapes page; check that a .bin-only and an unknown model are refused."""
+    import json
+
+    import numpy as np
+    import soundfile as sf
+
+    from vani.core import paths
+    from vani.core.model_manager import read_vram
+    from vani.engines import registry
+    from vani.models import byom
+    from vani.ui import add_model_dialog as amd
+    from vani.ui.main_window import MODELS
+
+    ok = True
+    for spec in registry.list_specs(include_disabled=True):  # a run before left one behind
+        if spec.source == repo and not registry.is_builtin(spec.id):
+            byom.remove(spec.id)
+    win.nav.setCurrentRow(MODELS)
+    tab = win.models
+    tab.toggle_play = lambda: None
+    vram0 = read_vram(import_torch=True)
+
+    # refused: pickled weights only, and a model type the app has no engine for
+    bad = paths.job_temp_dir("e2e-byom")
+    for name, cfg, weights in (("pickled", {"model_type": "musicgen"}, "pytorch_model.bin"),
+                               ("unknown", {"model_type": "whisper"}, "model.safetensors")):
+        (bad / name).mkdir(exist_ok=True)
+        (bad / name / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
+        (bad / name / weights).write_bytes(b"\0" * 64)
+        dlg = amd.AddModelDialog(win.runner, tab)
+        dlg.source.setText(str(bad / name))
+        dlg.check()
+        print(f"Refused ({name}):", dlg.problems.text().split("\n")[0], "| Add enabled:", dlg.add_btn.isEnabled())
+        ok &= not dlg.add_btn.isEnabled()
+        dlg.deleteLater()
+
+    # added from its Hugging Face repo id: downloaded, checked, added, tested
+    dlg = amd.AddModelDialog(win.runner, tab)
+    dlg.source.setText(repo)
+    t0 = time.monotonic()
+    dlg.check()
+    wait_until(lambda: dlg.job is None, 3600)
+    print(f"Check: {time.monotonic() - t0:.0f} s |", dlg.info.text().replace("\n", " | "))
+    print("Notes:", dlg.problems.text().replace("\n", " | "))
+    if not dlg.add_btn.isEnabled():
+        print("FAIL: the model cannot be added")
+        win.close()
+        return 1
+    dlg.name.setText("MusicGen Stereo Small")
+    dlg.exec = lambda: (dlg.add(), dlg.result())[1]
+    amd.AddModelDialog = lambda runner, parent: dlg
+    t1 = time.monotonic()
+    tab.add_btn.click()  # Add, then the Models page tests it at once
+    wait_until(lambda: tab.job is None, 900)
+    eid = tab.selected_id()
+    print(f"Added as {eid}; Test: {time.monotonic() - t1:.0f} s ({tab.panel.stage.text()})")
+    ok &= tab.panel.stage.text().startswith("Test passed")
+    vram1 = read_vram(import_torch=True)
+    print(f"GPU memory before {vram0.used_gb:.2f} GB, after the test {vram1.used_gb:.2f} GB")
+    ok &= vram1.used_gb <= vram0.used_gb + 0.15
+
+    # used on the Soundscapes page
+    win.nav.setCurrentRow(0)
+    s = win.soundscape
+    s.engine.setCurrentIndex(s.engine.findData(eid))
+    ok &= s.engine.currentData() == eid
+    s.prompt.setPlainText("soft tanpura drone with gentle rain, calm and meditative")
+    s.seconds.setValue(15)
+    s.variations.setValue(1)
+    t2 = time.monotonic()
+    s.generate_btn.click()
+    wait_until(lambda: s.job is None, 900)
+    if not s.rows:
+        print("FAIL: generation produced no clips:", s.panel.stage.text())
+        win.close()
+        return 1
+    clip = s.rows[0].path if hasattr(s.rows[0], "path") else s.rows[0]
+    a, sr = sf.read(str(clip))
+    stereo = float(np.sqrt(np.mean((a[:, 0] - a[:, 1]) ** 2))) if a.ndim == 2 else 0.0
+    print(f"Generate: {time.monotonic() - t2:.0f} s ({s.panel.stage.text()}) -> {clip}, "
+          f"{len(a) / sr:.1f} s, left-right difference {stereo:.3f} (0 = mono)")
+    ok &= stereo > 0.01
+    print("The model stays added; remove it on the Models page if you do not want it.")
+    win.close()
+    print("PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
 def _models(win, wait_until, engine_id: str = "indicf5") -> int:
     from PySide6.QtWidgets import QMessageBox
 
     from vani.audio.storage import human
     from vani.models import catalog
 
-    win.nav.setCurrentRow(3)
+    from vani.ui.main_window import MODELS
+
+    win.nav.setCurrentRow(MODELS)
     tab = win.models
     tab.toggle_play = lambda: None
     tab.select(engine_id)

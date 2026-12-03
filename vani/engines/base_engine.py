@@ -24,6 +24,11 @@ class EngineSpec:
     source: str | None = None   # Hugging Face repo id, e.g. "cvssp/audioldm2"
     local_path: str | None = None  # folder under models/ (BYOM), relative or absolute
     display_name: str | None = None
+    # Your own models (BYOM, written by the Add model dialog); built-ins leave these unset.
+    languages: tuple[str, ...] = ()   # voice models: the languages it speaks
+    license: str | None = None        # from the model card
+    est_vram_gb: float | None = None  # estimated from the weights
+    enabled: bool = True              # turned off = kept in the registry, not offered
 
 
 @dataclass

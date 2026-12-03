@@ -418,3 +418,57 @@ def test_recorder_converts_samples():
     data = np.array([16384, -16384, 32767, 32767], "<i2").tobytes()
     a = Recorder.to_float(data, fmt)
     assert a.shape == (2,) and a[0] == pytest.approx(0.0) and a[1] == pytest.approx(1.0, abs=1e-3)
+
+
+# ---- Bring your own model -------------------------------------------------------
+
+def test_add_model_dialog_then_edit_turn_off_remove(window, qtbot, app_dir, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from vani.core import paths
+    from vani.engines import registry as reg
+    from vani.ui.add_model_dialog import AddModelDialog, EditModelDialog
+    from tests.test_byom import musicgen_folder
+
+    folder = musicgen_folder(paths.custom_models_dir() / "mg-variant")
+    window.nav.setCurrentRow(4)
+    tab = window.models
+    tested = []
+    monkeypatch.setattr(type(tab), "test_selected", lambda self: tested.append(self.selected_id()))
+
+    dlg = AddModelDialog(window.runner, tab)
+    qtbot.addWidget(dlg)
+    dlg.source.setText(str(paths.custom_models_dir() / "nothing-here"))
+    dlg.check()
+    assert "Cannot add" in dlg.problems.text() and not dlg.add_btn.isEnabled()
+    dlg.source.setText(str(folder))
+    dlg.check()
+    assert "Type: MusicGen" in dlg.info.text() and dlg.name.text() == "Mg variant"
+    assert dlg.add_btn.isEnabled() and not dlg.lang_row.isVisibleTo(dlg)
+    dlg.name.setText("Stereo rain")
+    monkeypatch.setattr(AddModelDialog, "exec", lambda self: (self.add(), self.result())[1])
+    import vani.ui.add_model_dialog as amd
+
+    monkeypatch.setattr(amd, "AddModelDialog", lambda runner, parent: dlg)
+    tab.add_model()
+    assert tested == ["my-stereo-rain"] and tab.selected_id() == "my-stereo-rain"
+    assert tab.edit_btn.isVisible() and tab.toggle_btn.text() == "Turn off"
+    window.nav.setCurrentRow(0)
+    sound = window.soundscape
+    assert sound.engine.findData("my-stereo-rain") >= 0  # offered on the Soundscapes page at once
+
+    window.nav.setCurrentRow(4)
+    tab.select("my-stereo-rain")
+    tab.toggle_selected()
+    assert sound.engine.findData("my-stereo-rain") == -1 and tab.toggle_btn.text() == "Turn on"
+    assert tab.selected().status == "Turned off" and not tab.test_btn.isEnabled()
+    tab.toggle_selected()
+
+    monkeypatch.setattr(EditModelDialog, "exec", lambda self: (self.name.setText("Stereo rain 2"), self.save(),
+                                                               self.result())[2])
+    tab.edit_selected()
+    assert reg.get_spec("my-stereo-rain").display_name == "Stereo rain 2"
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    tab.remove_selected()
+    assert sound.engine.findData("my-stereo-rain") == -1 and folder.is_dir()

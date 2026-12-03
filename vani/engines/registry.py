@@ -44,6 +44,15 @@ def unregister(engine_id: str) -> None:
     _extra.pop(engine_id, None)
 
 
+def spec_from_entry(e: dict) -> EngineSpec:
+    vram = e.get("est_vram_gb")
+    return EngineSpec(id=e["id"], class_path=e["class"], domain=e.get("domain", "soundscape"),
+                      source=e.get("source"), local_path=e.get("local_path"),
+                      display_name=e.get("display_name"), languages=tuple(e.get("languages") or ()),
+                      license=e.get("license"), est_vram_gb=float(vram) if vram is not None else None,
+                      enabled=bool(e.get("enabled", True)))
+
+
 def _user_specs() -> list[EngineSpec]:
     path = paths.registry_path()
     if not path.is_file():
@@ -51,24 +60,27 @@ def _user_specs() -> list[EngineSpec]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         entries = data.get("engines", []) if isinstance(data, dict) else data
-        return [EngineSpec(id=e["id"], class_path=e["class"], domain=e.get("domain", "soundscape"),
-                           source=e.get("source"), local_path=e.get("local_path"),
-                           display_name=e.get("display_name"))
-                for e in entries]
+        return [spec_from_entry(e) for e in entries]
     except (OSError, ValueError, KeyError, TypeError) as exc:
         log.warning("Ignoring %s: %s", path, exc)
         return []
 
 
-def list_specs() -> list[EngineSpec]:
+def is_builtin(engine_id: str) -> bool:
+    return engine_id in {s.id for s in BUILTIN_SPECS}
+
+
+def list_specs(include_disabled: bool = False) -> list[EngineSpec]:
+    """Built-ins, then your registry entries (an entry with a built-in's id replaces it).
+    Entries you turned off are left out unless include_disabled."""
     specs = {s.id: s for s in BUILTIN_SPECS}
     specs.update({s.id: s for s in _user_specs()})
     specs.update(_extra)
-    return list(specs.values())
+    return [s for s in specs.values() if include_disabled or s.enabled]
 
 
 def get_spec(engine_id: str) -> EngineSpec:
-    for spec in list_specs():
+    for spec in list_specs(include_disabled=True):
         if spec.id == engine_id:
             return spec
     raise EngineNotAvailable(f"No engine called {engine_id!r}.")

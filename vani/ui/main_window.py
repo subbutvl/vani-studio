@@ -114,6 +114,7 @@ class MainWindow(QMainWindow):
                 from vani.ui.models_tab import ModelsTab  # noqa: PLC0415
 
                 w = ModelsTab(self.runner, self._mm_factory)
+                w.models_changed.connect(self._models_changed)
             else:
                 w = SettingsPage(self.runner)
                 w.saved.connect(self.refresh_status)
@@ -157,6 +158,14 @@ class MainWindow(QMainWindow):
     @property
     def models(self):
         return self.page(MODELS)
+
+    def _models_changed(self) -> None:
+        """Your own models came or went: the engine lists and voices follow."""
+        if 0 in self._pages:
+            self._pages[0].refresh_engines()
+        self._profiles_changed()
+        if VOICES in self._pages:
+            self._pages[VOICES].refresh()
 
     def _profiles_changed(self) -> None:
         if 2 in self._pages:

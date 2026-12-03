@@ -246,28 +246,65 @@ python -m vani.audio.storage --adopt-default-cache
 
 ## Add your own model (BYOM)
 
-1. Put the model folder in `models\custom\`, for example
-   `models\custom\my-audioldm2-finetune\` (a diffusers-format AudioLDM 2 or a
-   transformers-format MusicGen folder).
-2. Copy `models\models_registry.example.json` to `models\models_registry.json`
-   and edit the entry:
+On the **Models** page, press **Add model...** (see the
+[user guide](USER_GUIDE.md), "5. Models"). Give it either:
 
-   ```json
-   {
-     "engines": [
-       {
-         "id": "my-rain-model",
-         "class": "vani.engines.audioldm2_engine:AudioLDM2Engine",
-         "local_path": "custom/my-audioldm2-finetune",
-         "domain": "soundscape",
-         "display_name": "My rain model"
-       }
-     ]
-   }
-   ```
+- **a folder on this PC**: the model's own folder, the one with `config.json`
+  (MusicGen, Parler-TTS) or `model_index.json` (AudioLDM 2) in it; or
+- **a Hugging Face repo id**, such as `facebook/musicgen-stereo-small`. It is
+  downloaded into `models\hf\` the same way as the built-in models (resumable;
+  pickled weights and a second full-precision copy are skipped).
 
-3. Check it is listed: `python -m vani.core.model_manager --list`.
-4. Use it: `python -m vani.engines.audioldm2_engine "rain" --engine my-rain-model`.
+Press **Check**. The app works out the type, reads the licence from the model
+card, and estimates the GPU memory from the weights (about 2 bytes per
+parameter, plus room to work). Then **Add and test** writes the entry to
+`models\models_registry.json` (the old file is kept as `.bak`) and loads it
+once on the Models page. It then shows up on the Soundscapes page, or for a
+voice model as voice profiles on the Mantras page.
+
+| Accepted | Recognised by | Runs as |
+|---|---|---|
+| AudioLDM 2 variants | `model_index.json` naming `AudioLDM2Pipeline` | a soundscape engine |
+| MusicGen variants (mono or stereo) | `config.json` with `"model_type": "musicgen"` | a soundscape engine |
+| Parler-TTS variants | `config.json` with `"model_type": "parler_tts"` | a voice engine, in the voice helper; pick the languages it speaks |
+
+**Refused, with the reason:**
+
+- **Pickled weights** (`.bin`, `.pt`, `.ckpt`): loading them can run code
+  hidden in the file. Only `.safetensors` weights are loaded.
+- **Models that need their own code** (`trust_remote_code`, an `auto_map` in
+  `config.json`). This includes IndicF5 variants, so only the built-in IndicF5
+  runs. The app never runs code that comes with a model.
+- **Other types** (MusicGen Melody, Stable Audio, XTTS, Whisper, ...): the app
+  has no engine for them.
+- Anything above the **GPU memory limit** in Settings.
+
+On the Models page your models can be **Edit**ed (name, languages),
+**Turn**ed **off** (kept, but not offered), **Remove**d (the entry only; the
+files stay) or **Delete**d (the files).
+
+From the command line: `python -m vani.models.byom <folder or repo>` shows what
+the app makes of a model, and `--add "Name"` (with `--lang ta hi` for a voice
+model) adds it.
+
+### Converting a model you trust
+
+If a model you trust has only `.bin` weights, convert it once yourself in the
+app's Python, then add the converted folder:
+
+```powershell
+.\.venv\Scripts\python.exe -c "from transformers import AutoModel as M; M.from_pretrained(r'D:\models\in').save_pretrained(r'D:\models\out', safe_serialization=True)"
+```
+
+Copy the tokenizer and preprocessor files from the old folder too. This loads
+the pickled file once, so do it only for a model from a source you trust.
+
+### By hand
+
+`models\models_registry.json` is plain JSON in the shape of
+`models\models_registry.example.json`; an entry needs `id`, `class`
+(`package.module:Class`), `domain` and `local_path` or `source`. A class the
+app has no code for stays an advanced option for developers.
 
 ## Offline mode
 

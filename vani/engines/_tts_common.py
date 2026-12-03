@@ -54,9 +54,25 @@ class HelperTtsEngine(BaseEngine):
 
         return VoiceHelper()
 
+    def model_path(self) -> str | None:
+        """Your own model (BYOM): its folder or repo for the helper; None = the built-in one."""
+        from vani.engines import registry  # noqa: PLC0415
+
+        if registry.is_builtin(self.spec.id):
+            return None
+        from vani.engines._hf_common import model_source  # noqa: PLC0415
+
+        return model_source(self.spec)
+
+    @property
+    def speaks(self) -> tuple[str, ...]:
+        return tuple(self.spec.languages) or self.languages
+
     def check_downloaded(self) -> None:
         from vani.tools import download_models as dm  # noqa: PLC0415
 
+        if self.model_path() is not None:
+            return  # your own model: the Add model dialog checked its files
         missing = [i for i in self.downloads if not dm.is_downloaded(dm.by_id(i))]
         if missing:
             raise ModelNotDownloaded(
@@ -69,7 +85,7 @@ class HelperTtsEngine(BaseEngine):
         helper = self._new_helper()
         helper.start()
         try:
-            self.last_load = helper.request({"cmd": "load", "engine": self.helper_engine,
+            self.last_load = helper.request({"cmd": "load", "engine": self.helper_engine, "model": self.model_path(),
                                              "device": device, "dtype": dtype})
         except BaseException:
             helper.stop()
@@ -86,8 +102,8 @@ class HelperTtsEngine(BaseEngine):
     def validate_tts(self, req: TtsRequest) -> None:
         if not req.text.strip():
             raise ValueError("There is no text to speak.")
-        if req.lang not in self.languages:
-            names = ", ".join(indic.LANGS[x] for x in self.languages)
+        if req.lang not in self.speaks:
+            names = ", ".join(indic.LANGS.get(x, x) for x in self.speaks)
             raise ValueError(f"{self.get_metadata().display_name} speaks {names}, not "
                              f"{indic.LANGS.get(req.lang, req.lang)}.")
 
