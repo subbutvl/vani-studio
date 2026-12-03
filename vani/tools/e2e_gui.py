@@ -1,6 +1,7 @@
 """End-to-end check through the real window (GPU + downloaded models + FFmpeg).
 
-    python scripts\\e2e_gui.py [--minutes 60] [--engine audioldm2-base]
+    python -m vani.tools.e2e_gui [--minutes 60] [--engine audioldm2-base]
+    VaniStudioCLI.exe --e2e            (the same check with the built app)
 
 Presses the same buttons a person would: Rain preset -> Generate (20 s) ->
 Use in Loop Extender -> cover + MP4 -> Build track. Prints timings, peak GPU
@@ -12,17 +13,14 @@ from __future__ import annotations
 import argparse
 import sys
 import time
-from pathlib import Path
-
-REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO))
 
 
-def main() -> int:
+
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutes", type=int, default=60)
     ap.add_argument("--engine", default="audioldm2-base")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
 
     from PySide6.QtCore import QEventLoop, QTimer
     from PySide6.QtWidgets import QApplication
@@ -36,7 +34,7 @@ def main() -> int:
     paths.ensure_dirs()
     setup_logging()
     config.apply_cache_env()
-    app = QApplication(sys.argv[:1])
+    app = QApplication.instance() or QApplication(sys.argv[:1])
     theme.apply_dark(app)
     win = MainWindow()
     win.show()

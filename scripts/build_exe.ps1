@@ -12,7 +12,10 @@
 #>
 [CmdletBinding()]
 param(
-    [switch]$SkipSelfTest
+    [switch]$SkipSelfTest,
+    # Folder that receives VaniStudio\ (default: dist). Use another one to test a build
+    # while the usual folder is open somewhere.
+    [string]$OutDir = 'dist'
 )
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
@@ -23,11 +26,12 @@ if (-not (Test-Path $Python)) {
     throw "No venv found at .venv. Follow docs\SETUP.md first."
 }
 
-$Dist = Join-Path $Repo 'dist\VaniStudio'
+$DistRoot = Join-Path $Repo $OutDir
+$Dist = Join-Path $DistRoot 'VaniStudio'
 # PyInstaller replaces dist\VaniStudio. Keep what the built app made (clips, tracks,
 # logs) in dist\_kept while it builds, and put it back afterwards. Nothing in
 # dist\_kept is ever deleted: if a build fails, the files wait there for the next one.
-$Keep = Join-Path $Repo 'dist\_kept'
+$Keep = Join-Path $DistRoot '_kept'
 $KeepNames = 'soundscapes', 'outputs', 'logs'
 foreach ($n in $KeepNames) {
     $src = Join-Path $Dist $n
@@ -42,8 +46,10 @@ foreach ($n in $KeepNames) {
 }
 
 Write-Host "==> Building VaniStudio with PyInstaller" -ForegroundColor Cyan
-& $Python -m PyInstaller --noconfirm --clean --distpath dist --workpath build packaging\vani.spec
-if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed (exit $LASTEXITCODE). Your earlier clips and tracks are safe in dist\_kept\." }
+& $Python -m PyInstaller --noconfirm --clean --distpath $DistRoot --workpath build packaging\vani.spec
+if ($LASTEXITCODE -ne 0) { throw ("PyInstaller failed (exit $LASTEXITCODE). Your earlier clips and tracks are safe in $Keep. " +
+        "If the error says 'being used by another process', close any window, terminal or player " +
+        "open inside $Dist and run the build again.") }
 
 foreach ($n in $KeepNames) {
     $saved = Join-Path $Keep $n

@@ -52,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--steps", type=int, help="AudioLDM 2 steps (default 100, 200 = high quality)")
     parser.add_argument("--smoke", action="store_true",
                         help="open the window for 3 seconds, print RAM use, close (start-up check)")
+    parser.add_argument("--e2e", action="store_true", help=argparse.SUPPRESS)  # developer check, see BUILD.md
+    parser.add_argument("--minutes", type=int, default=60, help=argparse.SUPPRESS)
     parser.add_argument("--version", action="version", version=f"Vani Studio {__version__}")
     raw = sys.argv[1:] if argv is None else argv
     _fix_std_streams(want_console=bool(raw))
@@ -69,6 +71,11 @@ def main(argv: list[str] | None = None) -> int:
         from vani.engines.audioldm2_engine import generate_cli  # noqa: PLC0415
 
         return generate_cli(args.engine, args.generate, args.seconds, args.variations, args.seed, args.steps)
+
+    if args.e2e:
+        from vani.tools import e2e_gui  # noqa: PLC0415
+
+        return e2e_gui.main(["--minutes", str(args.minutes), "--engine", args.engine])
 
     paths.ensure_dirs()
     setup_logging(console=not getattr(sys, "frozen", False))

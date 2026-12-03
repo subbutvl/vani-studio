@@ -43,7 +43,7 @@ time you run `python -m vani.app --selftest`.
 | `tests\` | Checks that the code works (`python -m pytest`) | Developers | No |
 | `docs\` | Beginner guides | Developers | No |
 | `packaging\` | Instructions for building the `.exe` | Developers | No |
-| `scripts\` | Helper scripts: `build_exe.ps1`, `screenshots.py`, `e2e_gui.py`, `make_icon.py` | Developers | No |
+| `scripts\` | Helper scripts: `build_exe.ps1`, `screenshots.py`, `make_icon.py` | Developers | No |
 | `assets\icons\` | The app icon | Already in Git | No |
 | `assets\fonts\` | Font files for the app window | Already in Git | Only extra fonts you added yourself |
 | `models\` | AI model weights, many GB | The model download (PR 2) | Only to free space; models re-download |

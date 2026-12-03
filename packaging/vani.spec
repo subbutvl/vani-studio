@@ -22,6 +22,7 @@ EXCLUDES = [
 # them from app.py. List them, and the model families they build, explicitly.
 hidden = [
     "vani.engines.audioldm2_engine", "vani.engines.musicgen_engine", "vani.engines._hf_common",
+    "vani.tools.e2e_gui", "vani.tools.make_test_audio", "vani.tools.download_models",
     "scipy.signal",
 ]
 for pkg in (
@@ -62,6 +63,15 @@ a = Analysis(
     hiddenimports=hidden,
     excludes=EXCLUDES,
     noarchive=False,
+    # The big AI libraries go in _internal\ as plain files, not inside the PYZ archive:
+    # the archive's index is read at start-up, and with torch in it the window used
+    # ~18 MB more RAM before any AI work. (torch also prefers real source files.)
+    module_collection_mode={
+        pkg: "py" for pkg in ("torch", "transformers", "diffusers", "scipy", "sympy", "networkx",
+                              "accelerate", "huggingface_hub", "safetensors", "tokenizers", "kernels",
+                              "numpy", "regex", "jinja2", "mpmath", "PIL", "yaml", "tqdm",
+                              "requests", "urllib3", "fsspec", "filelock", "sentencepiece")
+    },
 )
 pyz = PYZ(a.pure)
 
