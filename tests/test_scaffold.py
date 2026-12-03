@@ -31,7 +31,7 @@ def test_selftest_lists_all_folders(fake_exe):
     text = "\n".join(lines)
     assert code == 0, text
     for label in ("models", "models/hf", "models/torch", "models/custom",
-                  "soundscapes", "outputs", "temp", "logs", "bin"):
+                  "soundscapes", "outputs", "books", "temp", "logs", "bin"):
         assert f" {label} " in text
     assert "Self-test passed." in text
 

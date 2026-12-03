@@ -16,6 +16,10 @@ dependencies = [
     "mutagen>=1.47",
     "Pillow>=10.4",
     "psutil>=6.0",
+    # Phase 4 books: PDF text (Apache-2.0 / BSD-3) and EPUB chapters (MIT). Not PyMuPDF or
+    # EbookLib: both are AGPL, which would bind the whole app.
+    "pypdfium2>=5.15,<6",
+    "beautifulsoup4>=4.13,<5",
 ]
 
 [project.optional-dependencies]

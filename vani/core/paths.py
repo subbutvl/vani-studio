@@ -19,8 +19,8 @@ from typing import Literal
 
 CONFIG_FILENAME = "config.json"
 
-RuntimeDirName = Literal["soundscapes", "outputs", "temp", "logs", "bin"]
-RUNTIME_DIRS: tuple[RuntimeDirName, ...] = ("soundscapes", "outputs", "temp", "logs", "bin")
+RuntimeDirName = Literal["soundscapes", "outputs", "books", "temp", "logs", "bin"]
+RUNTIME_DIRS: tuple[RuntimeDirName, ...] = ("soundscapes", "outputs", "books", "temp", "logs", "bin")
 
 # Sub-folders of the central models folder.
 MODEL_SUBDIRS = ("hf", "torch", "custom")
@@ -149,6 +149,11 @@ def voice_libs_dir() -> Path:
 def voices_dir() -> Path:
     """IndicF5 reference voices: <id>.wav plus <id>.txt (what the clip says)."""
     return custom_models_dir() / "voices"
+
+
+def books_dir() -> Path:
+    """books/<book>/: book.json plus each chapter as plain text (Phase 4, see vani/books)."""
+    return runtime_dir("books")
 
 
 def fonts_dir() -> Path:

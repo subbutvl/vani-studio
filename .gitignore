@@ -5,6 +5,7 @@ models/*
 
 outputs/
 soundscapes/
+/books/
 temp/
 logs/
 config.json

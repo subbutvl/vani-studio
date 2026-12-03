@@ -32,7 +32,7 @@ $Dist = Join-Path $DistRoot 'VaniStudio'
 # logs) in dist\_kept while it builds, and put it back afterwards. Nothing in
 # dist\_kept is ever deleted: if a build fails, the files wait there for the next one.
 $Keep = Join-Path $DistRoot '_kept'
-$KeepNames = 'soundscapes', 'outputs', 'logs'
+$KeepNames = 'soundscapes', 'outputs', 'books', 'logs'
 # Copy (never move) into the backup, then check the copy, before PyInstaller runs.
 foreach ($n in $KeepNames) {
     $src = Join-Path $Dist $n
@@ -89,7 +89,7 @@ $Config = @{ models_dir = $ModelsDir; offline = $Offline } | ConvertTo-Json
 [System.IO.File]::WriteAllText((Join-Path $Dist 'config.json'), $Config, (New-Object System.Text.UTF8Encoding $false))
 
 Write-Host "==> Creating runtime folders" -ForegroundColor Cyan
-foreach ($d in 'bin', 'soundscapes', 'outputs', 'temp', 'logs') {
+foreach ($d in 'bin', 'soundscapes', 'outputs', 'books', 'temp', 'logs') {
     New-Item -ItemType Directory -Force -Path (Join-Path $Dist $d) | Out-Null
 }
 foreach ($f in 'ffmpeg.exe', 'ffprobe.exe') {

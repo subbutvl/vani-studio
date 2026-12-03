@@ -29,7 +29,7 @@ def app_root() -> Path            # dirname(sys.executable) if frozen, else repo
 def config_path() -> Path         # <app_root>/config.json
 def models_dir() -> Path          # config "models_dir" (abs or relative to app_root), default <app_root>/models
 def hf_home() / torch_home() / custom_models_dir() / registry_path() -> Path
-RUNTIME_DIRS = ("soundscapes", "outputs", "temp", "logs", "bin")
+RUNTIME_DIRS = ("soundscapes", "outputs", "books", "temp", "logs", "bin")   # books: P4-1; books_dir()
 def runtime_dir(name) -> Path     # outputs/temp may be overridden by config "outputs_dir"/"temp_dir"
 def all_dirs() -> dict[str, Path]; def ensure_dirs() -> None
 def ffmpeg_exe() -> Path; def ffprobe_exe() -> Path   # bin/ first, then PATH, else FfmpegMissingError
@@ -511,3 +511,52 @@ prepare_clip(src, dst) -> ClipCheck   # FFmpeg -> 24 kHz mono, trim quiet ends (
 `--recite --profile NAME` uses a profile. `--e2e-voices` makes a Parler profile in own words, checks
 that a silent recording is refused, copies a voice from a clip with IndicF5, uses each on the
 Mantras page, then deletes them.
+
+## 4.1 Book extraction — Frozen (P4-1)
+
+```python
+# vani/books/extract.py   pypdfium2 (Apache-2.0/BSD-3) + BeautifulSoup (MIT); CPU only
+BOOK_LANGS = {"en", "ta", "hi", "sa"}
+TocEntry(id, title, level=1, page=None)        # EPUB "c001"..; PDF bookmark "b001".. (1-based page)
+Part(id, title, level, text, source, pages=None, needs_ocr=(), notes=[])   .words
+Extracted(kind, title, author, lang, parts, notes, page_count=None)        .needs_ocr
+toc(path) -> list[TocEntry]                    # EPUB chapters (nav.xhtml, else toc.ncx) / PDF bookmarks
+extract_epub(path, ids=None, progress, cancel) # spine order; a part runs from its TOC anchor to the next;
+                                               #   "front" = text before the first chapter; <br> = "\n"
+extract_pdf(path, pages=(first, last) | None, progress, cancel)   # 1-based, inclusive
+extract(path, ids=None, pages=None, ...)       # by file type; ExtractError (message for the user)
+garbled_score(text) -> (share, indic_words); is_garbled(text)     # >= 5 words and > 15% impossible
+clean_chars(text); guess_lang(text); parse_range("12-80"); kind_of(path); pdf_page_count(path)
+```
+
+A part's text is paragraphs joined by a blank line. EPUB: footnote markers, `<aside>` footnotes,
+images, scripts and the nav page are dropped; a one-letter `alt` (drop capital) is kept; tables are
+read row by row (`cell; cell`). PDF: lines come from pdfium's characters; a line in the top or
+bottom 8% that repeats on at least 40% of the pages (digits equal), and a bare page number, is
+dropped; paragraphs break at a gap over 1.6 lines, an indent, a short line that ends a sentence, or
+a change of type size; `word-`/`next` is joined. Tamil fixes: a tiny copy of a letter drawn over
+it is dropped, an invented space between touching glyphs is dropped, a letter drawn twice in one
+place (fake bold) is kept once. A page with under 20 letters and a picture, or garbled text, is
+listed in `needs_ocr` and becomes `[Page N needs OCR]` in the text. Parts split at bookmarks (page
+boundaries), else the range is one part (`p0012`, "Pages 12-30").
+
+## 4.2 Book folder — Frozen (P4-1)
+
+```python
+# vani/books/project.py   books/<book>/book.json (+ .bak) and chapters/<NNN_name>[.raw].txt
+Book.create(source, lang=None, ids=None, pages=None, title=None, root=None, progress, cancel) -> Book
+Book.open(folder); list_books(root=None)
+book.title .author .lang .source{path,name,kind,size,sha256,pages,page_count} .notes .chapters
+Chapter(id, title, file, level, source, pages, needs_ocr, status, kept, ready_sha, notes)
+book.chapter(id) path(ch, raw=False) read(ch, raw=False)
+book.save(ch, text, status=None)     # your edit -> "review"; a Ready chapter whose text changed -> "review"
+book.set_status(ch, s); keep(ch, key, on=True); set_lang(lang)
+book.mark_ready(ch, open_warnings=())   # NotReady while warnings are open or pages need OCR; stores sha256
+book.is_ready(ch)                     # status ready AND the file still hashes to ready_sha
+book.split(ch, at) -> Chapter; merge(ch)   # files are numbered by creation; book.json holds the order
+book.source_changed(); summary(); text_sha(text)
+extract_cli(source, pages, chapters, lang, title)   # --extract BOOK [--pages 12-80 | --chapters 2-5]
+                                                    #   [--book-lang ta] [--title NAME]
+```
+
+Statuses: extracted -> cleaned -> review -> ready. The source file is never copied.
