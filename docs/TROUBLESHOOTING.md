@@ -236,6 +236,32 @@ It is turned off (status "Turned off"): press **Turn on**. A voice model shows
 up on the Mantras page as voice profiles, only for the languages ticked under
 **Edit...**.
 
+## Books
+
+### "needs OCR" on some PDF pages
+
+The page has no text the app can read. Either it is a scanned picture of a
+page, or (very common for Tamil) the PDF was made with an old font that stores
+letters as symbols, so its text comes out like `ஏாி$ உழாஅ'`. No PDF program can
+read that text; it has to be read from the picture (OCR, planned for a later
+version). Until then: look for an EPUB or a Unicode PDF of the same book (a
+PDF whose text you can copy and paste correctly in a PDF reader), or type the
+pages in. Those pages show as `[Page 12 needs OCR]` in the chapter text, and a
+chapter with such pages cannot be marked ready.
+
+### "is locked (DRM)" or "protected by a password"
+
+A DRM-locked EPUB (most shop-bought e-books) cannot be read. Use a DRM-free
+copy. A password-protected PDF: open it in a PDF reader, save a copy without
+the password, and use that copy.
+
+### The chapters of a PDF are wrong
+
+A PDF is split into parts at its bookmarks; without bookmarks the page range
+is one part. Pick a smaller page range for each chapter, or split the text by
+hand. Running headers are found when they repeat on at least 40% of the
+pages, so on a range of fewer than 5 pages a header may stay in the text.
+
 ## Mantras
 
 ### The engine says "(not downloaded)" or "Voice packages missing"

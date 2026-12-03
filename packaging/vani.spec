@@ -4,7 +4,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules, copy_metadata
 
 REPO = Path(SPECPATH).parent
 
@@ -76,11 +76,15 @@ for dist in (REPO / "packaging" / "voice_dists.txt").read_text(encoding="utf-8")
 datas += collect_data_files("transformers", includes=["**/*.json", "**/*.txt"])
 datas += collect_data_files("diffusers", includes=["**/*.json"])
 datas += collect_data_files("kernels")  # python_depends.json, read when diffusers imports it
+# Phase 4 books: pdfium.dll and the version.json files pypdfium2 reads at import time.
+datas += collect_data_files("pypdfium2_raw") + collect_data_files("pypdfium2")
+binaries = collect_dynamic_libs("pypdfium2_raw")
+hidden += ["vani.books.extract", "vani.books.project"]
 
 a = Analysis(
     [str(REPO / "packaging" / "launcher.py")],
     pathex=[str(REPO)],
-    binaries=[],
+    binaries=binaries,
     datas=datas,  # never models/
     hiddenimports=hidden,
     excludes=EXCLUDES,

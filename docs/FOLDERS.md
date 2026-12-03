@@ -22,6 +22,7 @@ D:\OrganizedProjects\AI-Experiments\vani-studio\     <- the Git repo (github.com
   bin\              ffmpeg.exe + ffprobe.exe                  [NOT in Git, README is]
   soundscapes\      clips you chose to keep                   [NOT in Git]
   outputs\          finished MP3 / MP4 files                  [NOT in Git]
+  books\            your books: book.json + chapter texts     [NOT in Git]
   temp\             work files, deleted automatically         [NOT in Git]
   logs\             app logs (vani.log)                       [NOT in Git]
   config.json       your local settings                       [NOT in Git]
@@ -51,6 +52,7 @@ time you run `python -m vani.app --selftest`.
 | `bin\` | FFmpeg | You, once (SETUP step 6) | No, the app needs it |
 | `soundscapes\` | Short clips you saved from the generator | The app | Yes, but they are your work |
 | `outputs\` | Finished long tracks and videos | The app | Yes, but they are your work |
+| `books\` | One folder per book you opened: `book.json` (chapters, status) and `chapters\` with each chapter as plain text. `.raw.txt` is what came out of the EPUB or PDF; `.txt` is the clean copy you edit. The EPUB or PDF itself is not copied here | The app (`--extract`, the Books page) | Yes, but your edits and checks are lost |
 | `temp\` | Half-finished work files | The app, cleaned after each job | Yes, when the app is closed |
 | `logs\` | Error and progress logs | The app | Yes |
 | `config.json` | Your settings (models folder, outputs folder…) | The app / you | Yes, defaults come back |

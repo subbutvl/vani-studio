@@ -67,10 +67,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bed-db", type=float, default=-22.0,
                         help="with --recite --bed: soundscape level under the voice, in dB (default -22)")
     parser.add_argument("--cover", type=Path, help="with --recite: cover image (default: a plain ॐ cover)")
-    parser.add_argument("--title", help="with --recite: track title (default: the preset name or first line)")
+    parser.add_argument("--title", help="with --recite: track title (default: the preset name or first line); with --extract: the book title")
     parser.add_argument("--mp4", action="store_true", help="with --recite: also a still-image MP4 for YouTube")
     parser.add_argument("--format", choices=["mp3", "wav", "flac"], default="mp3",
                         help="with --recite: the track's format (default mp3, 320 kbps)")
+    parser.add_argument("--extract", metavar="BOOK", type=Path,
+                        help="make a book folder (books\\) from an EPUB or PDF and list its chapters")
+    parser.add_argument("--pages", help="with --extract (PDF): page range, such as 12-80")
+    parser.add_argument("--chapters", help="with --extract (EPUB): chapters by number, such as 3-5 or 1,4")
+    parser.add_argument("--book-lang", choices=["en", "ta", "hi", "sa"],
+                        help="with --extract: the book's language (default: from the book)")
     parser.add_argument("--voice-helper", action="store_true", help=argparse.SUPPRESS)  # internal
     parser.add_argument("--seconds", type=float, default=20, help="clip length, 5-30 (with --generate)")
     parser.add_argument("--variations", type=int, default=1, help="1-3 (with --generate)")
@@ -126,6 +132,11 @@ def main(argv: list[str] | None = None) -> int:
         return recite_cli(args.recite, args.lang, args.engine, args.voice, args.style, args.seed,
                           args.takes, args.whole_verse, args.speed, args.repeats, args.gap, args.bed,
                           args.bed_db, args.cover, args.title, args.mp4, args.format, args.profile)
+
+    if args.extract:
+        from vani.books.project import extract_cli  # noqa: PLC0415
+
+        return extract_cli(str(args.extract), args.pages, args.chapters, args.book_lang, args.title)
 
     if args.hf_login:
         from vani.models.catalog import hf_login_main  # noqa: PLC0415
