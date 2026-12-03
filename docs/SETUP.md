@@ -238,9 +238,19 @@ python -m vani.audio.loop_extender soundscapes\test_rain.wav --minutes 2 --cover
 
 Expected last line: `Done: ...\outputs\test_rain_2min.mp3  (120.0 s)`.
 
-## Step 12. Build the .exe (optional)
+## Step 12. Open the app window
 
-See [BUILD.md](BUILD.md).
+```powershell
+python -m vani.app
+```
+
+The Soundscapes page opens. Follow [USER_GUIDE.md](USER_GUIDE.md) to make a
+clip and a 60-minute track.
+
+## Step 13. Build the .exe (optional)
+
+See [BUILD.md](BUILD.md). It makes `dist\VaniStudio\VaniStudio.exe`, which
+runs without Python and can be copied to another PC.
 
 ## Getting updates later
 

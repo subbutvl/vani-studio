@@ -12,7 +12,8 @@ EXCLUDES = [
     "tkinter", "matplotlib", "pytest", "_pytest", "pytestqt", "IPython", "jupyter",
     "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtWebEngineQuick",
     "PySide6.Qt3DCore", "PySide6.Qt3DRender", "PySide6.Qt3DExtras",
-    "PySide6.QtQuick", "PySide6.QtQuick3D", "PySide6.QtQml",
+    "PySide6.QtQuick", "PySide6.QtQuick3D", "PySide6.QtQml", "PySide6.QtPdf", "PySide6.QtCharts",
+    "PySide6.QtDataVisualization", "PySide6.QtSql", "PySide6.QtTest", "PySide6.QtDesigner",
     "torchvision", "torchaudio", "tensorflow", "jax", "flax", "onnxruntime",
     "torch.utils.tensorboard", "sklearn", "pandas",
 ]
@@ -21,6 +22,7 @@ EXCLUDES = [
 # them from app.py. List them, and the model families they build, explicitly.
 hidden = [
     "vani.engines.audioldm2_engine", "vani.engines.musicgen_engine", "vani.engines._hf_common",
+    "vani.tools.e2e_gui", "vani.tools.make_test_audio", "vani.tools.download_models",
     "scipy.signal",
 ]
 for pkg in (
@@ -61,17 +63,42 @@ a = Analysis(
     hiddenimports=hidden,
     excludes=EXCLUDES,
     noarchive=False,
+    # The big AI libraries go in _internal\ as plain files, not inside the PYZ archive:
+    # the archive's index is read at start-up, and with torch in it the window used
+    # ~18 MB more RAM before any AI work. (torch also prefers real source files.)
+    module_collection_mode={
+        pkg: "py" for pkg in ("torch", "transformers", "diffusers", "scipy", "sympy", "networkx",
+                              "accelerate", "huggingface_hub", "safetensors", "tokenizers", "kernels",
+                              "numpy", "regex", "jinja2", "mpmath", "PIL", "yaml", "tqdm",
+                              "requests", "urllib3", "fsspec", "filelock", "sentencepiece")
+    },
 )
 pyz = PYZ(a.pure)
 
-exe = EXE(
+# Two launchers share one _internal folder (no extra disk):
+#   VaniStudio.exe     windowed: the app people double-click
+#   VaniStudioCLI.exe  console:  --selftest, --generate, --smoke with visible output
+icon = REPO / "assets" / "icons" / "vani.ico"
+icon = str(icon) if icon.is_file() else None
+exe_gui = EXE(
     pyz,
     a.scripts,
     [],
     exclude_binaries=True,
     name="VaniStudio",
-    console=True,  # command-line modes for now (--selftest, --generate). PR 3 switches to windowed.
+    console=False,
+    icon=icon,
+    upx=False,
+)
+exe_cli = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="VaniStudioCLI",
+    console=True,
+    icon=icon,
     upx=False,
 )
 
-coll = COLLECT(exe, a.binaries, a.datas, name="VaniStudio", upx=False)
+coll = COLLECT(exe_gui, exe_cli, a.binaries, a.datas, name="VaniStudio", upx=False)

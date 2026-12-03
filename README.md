@@ -14,12 +14,14 @@ inside).
 | --- | --- | --- |
 | PR 0 – Scaffolding | Folder layout, settings file, self-test, docs, first `.exe` | Done |
 | PR 1 – Headless core | Settings, logging, loop extender, MP3 cover art, MP4 export, cache report | Done |
-| PR 2 – AI engines | AudioLDM 2 and MusicGen-Small, model download, `docs/MODELS.md` | **This version** |
-| PR 3 – App window | Dark Olive Garden UI, user guide, full `.exe` | Planned |
+| PR 2 – AI engines | AudioLDM 2 and MusicGen-Small, model download, `docs/MODELS.md` | Done |
+| PR 3 – App window | Dark Olive Garden window, user guide, full windowed `.exe` | **This version** |
 
-Right now the app works from the command line: it can generate soundscape clips
-with AI on your GPU, and turn any clip into a seamless long track with cover
-art. The app window (PR 3) comes next.
+Phase 1 is complete: open the window, make AI soundscape clips on your GPU,
+listen and keep the best ones, and turn them into a seamless 10 to 120 minute
+MP3 (with cover art) and a YouTube-ready MP4. Everything runs offline.
+
+![Soundscapes page](docs/images/soundscapes.png)
 
 ## Quick start (about 5 minutes once Python is installed)
 
@@ -65,7 +67,17 @@ Open **PowerShell** and run these lines one at a time.
 
    The last line should say `passed` with no `failed`.
 
-7. Try the loop extender (no AI needed). First make a test clip and cover:
+7. Open the app window:
+
+   ```powershell
+   python -m vani.app
+   ```
+
+   [docs/USER_GUIDE.md](docs/USER_GUIDE.md) walks you through making a clip
+   and a 60-minute track. The command-line tools below do the same jobs
+   without the window.
+
+8. Try the loop extender from the command line (no AI needed). First make a test clip and cover:
 
    ```powershell
    python -m vani.tools.make_test_audio
@@ -81,7 +93,8 @@ Open **PowerShell** and run these lines one at a time.
    and you should see the cover. Use `--minutes 60` for an hour-long track
    (it takes about a minute).
 
-8. Make AI clips: download the models once (~10.7 GB), then generate:
+9. Make AI clips: download the models once (~10.7 GB; Settings in the window
+   has a button for this too), then generate:
 
    ```powershell
    python -m vani.tools.download_models
@@ -102,14 +115,14 @@ step and what to install first.
 | --- | --- |
 | [docs/SETUP.md](docs/SETUP.md) | Set up a fresh Windows PC from zero |
 | [docs/FOLDERS.md](docs/FOLDERS.md) | Know what each folder is for and what is stored in Git |
-| [docs/BUILD.md](docs/BUILD.md) | Build `VaniStudio.exe` |
+| [docs/BUILD.md](docs/BUILD.md) | Build `VaniStudio.exe`, or move it to another PC |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Fix an error |
 | [docs/MODELS.md](docs/MODELS.md) | Download and manage AI models, and make AI clips |
-| docs/USER_GUIDE.md | Make a soundscape and a 60-minute loop (arrives in PR 3) |
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Make a soundscape and a 60-minute track in the app window |
 | [SPEC.md](SPEC.md) | Developers: the frozen contract of every module |
 
 ## Licences of the AI models
 
 The Phase 1 models are for **personal and non-commercial use**: MusicGen-Small
-weights are CC-BY-NC 4.0 and AudioLDM 2-music is CC-BY-NC-SA 4.0. If you ever
+weights are CC-BY-NC 4.0, and both AudioLDM 2 models are CC-BY-NC-SA 4.0. If you ever
 want to sell or monetise the output, the engines must be swapped first.

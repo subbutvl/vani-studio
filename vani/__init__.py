@@ -1,6 +1,6 @@
 """Vani Studio: offline AI soundscapes, mantra recitation and audiobooks."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 
 def _check_environment() -> None:

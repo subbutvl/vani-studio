@@ -1,0 +1,72 @@
+"""Save screenshots of every page for docs/USER_GUIDE.md.
+
+    python scripts\\screenshots.py              # -> docs\\images\\*.png
+    python scripts\\screenshots.py OUT_DIR
+
+Uses the real window and theme, with example inputs filled in. No GPU work runs.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+
+
+def main() -> int:
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "docs" / "images"
+    out.mkdir(parents=True, exist_ok=True)
+    from PySide6.QtWidgets import QApplication
+
+    from vani.core import config
+    from vani.ui import theme
+    from vani.ui.main_window import MainWindow
+    from vani.ui.soundscape_tab import PRESETS
+
+    config.apply_cache_env()
+    app = QApplication(sys.argv[:1])
+    theme.apply_dark(app)
+    win = MainWindow()
+    win.resize(1180, 880)
+    win.show()
+
+    def snap(name: str) -> None:
+        for _ in range(10):
+            app.processEvents()
+        path = out / f"{name}.png"
+        win.grab().save(str(path))
+        print(path)
+
+    tab = win.soundscape
+    tab.apply_preset(PRESETS[0])
+    rain = sorted((REPO / "soundscapes").glob("audioldm2-base_*rain*.wav"))[:2]
+    if rain:  # show what finished results look like, using clips made earlier
+        from vani.engines.base_engine import GenerationResult
+
+        tab._on_finished(GenerationResult(rain, 44100, 20.0, {
+            "engine": "audioldm2-base", "seed": 1115872355, "seconds_taken": 16.2, "peak_vram_gb": 2.79}))
+    snap("soundscapes")
+    win.nav.setCurrentRow(1)
+    loop = win.loop
+    clips = sorted((REPO / "soundscapes").glob("*.wav"))[:2]
+    loop.add_clips(clips)
+    loop.title.setText("Monsoon Rain for Sleep")
+    cover = REPO / "temp" / "screenshot_cover.png"
+    if not cover.exists():
+        from vani.tools.make_test_audio import make_cover
+
+        cover.parent.mkdir(exist_ok=True)
+        make_cover(cover, 600, "Rain")
+    loop.set_cover(cover)
+    loop.mp4.setChecked(True)
+    snap("loop_extender")
+    win.nav.setCurrentRow(2)
+    snap("settings")
+    win.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
