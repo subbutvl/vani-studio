@@ -126,6 +126,16 @@ def test_parler_checks(fake_helper):
         eng.unload()
 
 
+def test_a_take_that_stops_early_is_spoken_again(fake_helper):
+    eng = registry.create_engine("indic-parler-tts")
+    eng.load()
+    try:
+        res = eng.synthesize(TtsRequest("STOPS-EARLY " + "नमः शिवाय " * 5, "sa", seed=1))
+        assert res.meta["retries"] == 1 and res.meta["seed"] == 1 + 7919 and res.seconds > 1
+    finally:
+        eng.unload()
+
+
 def test_indicf5_makes_builtin_voice_once_and_switches_back(fake_helper):
     eng = registry.create_engine("indicf5")
     eng.load()
