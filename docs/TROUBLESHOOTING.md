@@ -221,6 +221,21 @@ The fonts are missing from `assets\fonts\`. The self-test shows
 `[WARN] Fonts`; see [assets/fonts/README.md](../assets/fonts/README.md).
 For the built app, rebuild after adding them.
 
+### Add model says "Cannot add"
+
+The line says why. "Only pickled weights": the model has only `.bin` or `.pt`
+files; see "Converting a model you trust" in [MODELS.md](MODELS.md).
+"trust_remote_code": the model needs its own code, which the app never runs.
+"not supported": the app has no engine for that type. "above the ... limit":
+raise the GPU memory limit in Settings only if the GPU really has that much
+free.
+
+### My model is on the Models page but not on the Soundscapes page
+
+It is turned off (status "Turned off"): press **Turn on**. A voice model shows
+up on the Mantras page as voice profiles, only for the languages ticked under
+**Edit...**.
+
 ## Mantras
 
 ### The engine says "(not downloaded)" or "Voice packages missing"

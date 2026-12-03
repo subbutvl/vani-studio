@@ -205,6 +205,14 @@ class SoundscapeTab(QWidget):
         outer.addStretch(1)
         self._set_busy(False)
 
+    def refresh_engines(self) -> None:
+        """Fill the engine list again (a model was added, removed or downloaded); keeps the pick."""
+        current = self.engine.currentData()
+        self._fill_engines()
+        i = self.engine.findData(current)
+        if i >= 0:
+            self.engine.setCurrentIndex(i)
+
     def _fill_engines(self) -> None:
         have = _downloaded_ids()
         self.engine.clear()

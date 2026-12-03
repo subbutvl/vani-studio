@@ -88,6 +88,22 @@ def main() -> int:
     win.nav.setCurrentRow(4)
     win.models.select("indic-parler-tts")
     snap("models")
+    snaps = sorted((REPO / "models" / "hf" / "hub" / "models--facebook--musicgen-stereo-small" / "snapshots").glob("*"))
+    if snaps:  # the Add model dialog, checked (python -m vani.models.byom facebook/musicgen-stereo-small)
+        from vani.ui.add_model_dialog import AddModelDialog
+
+        dlg = AddModelDialog(win.runner, win)
+        dlg.source.setText("facebook/musicgen-stereo-small")
+        from vani.models import byom
+
+        dlg._show(byom.inspect(snaps[-1], "facebook/musicgen-stereo-small", "facebook/musicgen-stereo-small"))
+        dlg.name.setText("MusicGen Stereo Small")
+        dlg.show()
+        for _ in range(10):
+            app.processEvents()
+        dlg.grab().save(str(out / "add_model.png"))
+        print(out / "add_model.png")
+        dlg.close()
     win.nav.setCurrentRow(5)
     snap("settings")
     win.close()

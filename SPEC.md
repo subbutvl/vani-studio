@@ -460,6 +460,32 @@ duplicate_cache() -> list[str]                  # repos in the default cache not
 Settings keeps folders, GPU limit, temp purge and offline mode. `--e2e-models` deletes IndicF5,
 downloads it again and tests it through the window.
 
+## 3.2 Bring your own model — Frozen (P3-3)
+
+```python
+# vani/models/byom.py   no torch; reads config.json / model_index.json and .safetensors headers only
+KINDS: audioldm2 (AudioLDM2Pipeline), musicgen (model_type musicgen), parler (model_type parler_tts)
+Detected(source, folder, repo, kind, licence, weights_bytes, params, est_vram_gb, problems, warnings)
+  .ok .kind_name .domain .class_path
+inspect(folder) -> Detected     # refuses: pickled-only weights, auto_map (trust_remote_code), other
+                                #   types, est_vram_gb (params*2 B*1.25 + 0.6 GB) > Settings limit
+detect(folder_or_repo, progress, cancel, log)   # a repo id is downloaded first (download_repo)
+download_repo(repo) -> snapshot  # dm.download; skips pickles and a .fp32. twin of a smaller file
+add(detected, name, languages=()) -> EngineSpec # models_registry.json (+ .bak); id "my-<slug>"
+edit(id, display_name=None, languages=None); set_enabled(id, bool); remove(id)  # files stay
+# EngineSpec gains languages, license, est_vram_gb, enabled; registry.list_specs(include_disabled=False),
+#   registry.is_builtin(id), spec_from_entry(dict). catalog: TURNED_OFF status, ModelRow.enabled/.languages
+# A Parler BYOM model runs in the voice helper: {"cmd": "load", "engine": "parler", "model": <path|repo>};
+#   profiles.own_parler_models() gives it built-in profiles (speaker x style) in its languages.
+# MusicGen keeps every channel (stereo variants stay stereo).
+# vani/ui/add_model_dialog.py  AddModelDialog(runner, parent) -> .spec; EditModelDialog(row, parent)
+# ModelsTab: add_model (then test_selected), edit_selected, toggle_selected, remove_selected;
+#   signal models_changed -> Soundscapes.refresh_engines, Mantras/Voices profiles
+```
+
+`--e2e-byom` adds MusicGen Stereo Small from its repo id, tests it, makes a stereo clip on the
+Soundscapes page, and checks that a .bin-only and an unknown model are refused.
+
 ## 3.3 Voice profiles and Voices page — Frozen (P3-2)
 
 ```python

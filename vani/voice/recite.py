@@ -192,8 +192,11 @@ def recite_cli(text_arg: str, lang: str, engine_id: str | None = None, voice: st
         profile = prof.id
     speed = 1.0 if speed is None else speed
     engine_id = engine_id or "indic-parler-tts"
-    if engine_id not in TTS_ENGINES:
-        print(f"--recite works with {', '.join(TTS_ENGINES)}, not {engine_id!r}.")
+    from vani.engines import registry  # noqa: PLC0415
+
+    voices = [s.id for s in registry.list_specs() if s.domain == "tts"]
+    if engine_id not in voices:
+        print(f"--recite works with {', '.join(voices)}, not {engine_id!r}.")
         return 2
     if lang not in indic.LANGS:
         print(f"--lang must be one of: {', '.join(indic.LANGS)} (Sanskrit, Hindi, Tamil).")

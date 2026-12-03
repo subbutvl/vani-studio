@@ -45,7 +45,7 @@ class AudioLDM2Engine(BaseEngine):
             id=self.spec.id,
             display_name=self.spec.display_name or ("AudioLDM 2 (music)" if music else "AudioLDM 2 (sounds)"),
             domain="soundscape", sample_rate=hf.OUTPUT_SR, max_seconds=30.0,
-            est_vram_gb=3.5, license="CC-BY-NC-SA 4.0")
+            est_vram_gb=self.spec.est_vram_gb or 3.5, license=self.spec.license or "CC-BY-NC-SA 4.0")
 
     def load(self, device: str = "cuda", dtype: str = "float16") -> None:
         kwargs = hf.prepare_hf()

@@ -33,8 +33,8 @@ ENGINE_DOWNLOADS: dict[str, tuple[str, ...]] = {
 MEASURED_VRAM_GB = {"audioldm2-base": 2.8, "audioldm2-music": 2.8, "musicgen-small": 1.9,
                     "indic-parler-tts": 2.1, "indicf5": 1.4}
 
-READY, NOT_DOWNLOADED, PARTLY, NEEDS_SIGN_IN, BROKEN, YOURS_MISSING = (
-    "Ready", "Not downloaded", "Partly downloaded", "Needs sign-in", "Broken", "Folder missing")
+READY, NOT_DOWNLOADED, PARTLY, NEEDS_SIGN_IN, BROKEN, YOURS_MISSING, TURNED_OFF = (
+    "Ready", "Not downloaded", "Partly downloaded", "Needs sign-in", "Broken", "Folder missing", "Turned off")
 
 
 @dataclass
@@ -52,6 +52,8 @@ class ModelRow:
     folders: list[Path] = field(default_factory=list)
     gated: bool = False
     problem: str = ""
+    enabled: bool = True
+    languages: tuple[str, ...] = ()
 
     @property
     def kind_name(self) -> str:
@@ -127,16 +129,18 @@ def _row_for(spec, downloads) -> ModelRow:
     status = BROKEN if problem else (READY if exists else YOURS_MISSING)
     if status == YOURS_MISSING:
         problem = f"Not found: {folder}" if folder is not None else "The entry names no folder or repo."
+    if status == READY and not spec.enabled:
+        status = TURNED_OFF
     return ModelRow(spec.id, spec.display_name or spec.id, spec.domain, status,
                     dir_size(folder) if exists else 0, 0.0, est, licence, False, source, folders,
-                    False, problem)
+                    False, problem, spec.enabled, tuple(spec.languages))
 
 
 def catalog() -> list[ModelRow]:
     """Built-in engines first (in their usual order), then your own."""
     from vani.engines import registry  # noqa: PLC0415
 
-    rows = [_row_for(s, ENGINE_DOWNLOADS.get(s.id, ())) for s in registry.list_specs()]
+    rows = [_row_for(s, ENGINE_DOWNLOADS.get(s.id, ())) for s in registry.list_specs(include_disabled=True)]
     return sorted(rows, key=lambda r: (not r.builtin, r.kind != "soundscape"))
 
 
@@ -193,6 +197,9 @@ class _Lines:
     """A file-like that hands each printed line to a log function."""
 
     def __init__(self, emit) -> None:
+        if emit is print:  # print() would write back into this redirect
+            def emit(s: str) -> None:
+                sys.__stdout__.write(s + "\n")
         self.emit, self.buf = emit, ""
 
     def write(self, s: str) -> int:
@@ -233,6 +240,8 @@ def delete(engine_id: str, loaded_engine_id: str | None = None) -> int:
 
             freed += storage.dir_size(target)
             shutil.rmtree(target)
+    if r.source and "/" in r.source and not Path(r.source).is_absolute():
+        dm._mark_complete(r.source, done=False)  # a repo you added: download it again to use it
     return freed
 
 

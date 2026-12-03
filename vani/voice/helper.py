@@ -74,15 +74,19 @@ class Voices:
 
     def __init__(self) -> None:
         self.name: str | None = None
+        self.model: str | None = None
         self.device = "cuda"
         self.dtype = "float16"
         self.objs: dict = {}
 
     # ------------------------------------------------------------------ load
-    def load(self, engine: str, device: str = "cuda", dtype: str = "float16") -> dict:
+    def load(self, engine: str, device: str = "cuda", dtype: str = "float16", model: str | None = None) -> dict:
+        """model: your own Parler-TTS model (a folder or repo id), else the built-in one."""
         if engine not in EST_VRAM_GB:
             raise HelperError(f"Unknown voice engine {engine!r}.", "bad_request")
-        if self.name == engine:
+        if model and engine != "parler":
+            raise HelperError("Only Parler-TTS models can be your own.", "bad_request")
+        if self.name == engine and self.model == model:
             return {"engine": engine, "already_loaded": True}
         self.unload()
         import torch  # noqa: PLC0415
@@ -101,27 +105,28 @@ class Voices:
         kw = {"cache_dir": str(paths.hf_home() / "hub"), "local_files_only": config.load_config().offline}
         try:
             if engine == "parler":
-                self._load_parler(device, dtype, kw)
+                self._load_parler(device, dtype, kw, model or PARLER_REPO)
             else:
                 self._load_indicf5(device, kw)
         except OSError as exc:  # transformers' "couldn't find ... in the cached files"
             raise HelperError(f"The {engine} model is not fully downloaded. Run:  python -m "
                               f"vani.tools.download_models phase2   ({exc.__class__.__name__}: "
                               f"{str(exc)[:200]})", "not_downloaded") from exc
-        self.name, self.device, self.dtype = engine, device, dtype
+        self.name, self.device, self.dtype, self.model = engine, device, dtype, model
         return {"engine": engine, "load_s": round(time.perf_counter() - t0, 1), "vram": _vram()}
 
-    def _load_parler(self, device: str, dtype: str, kw: dict) -> None:
+    def _load_parler(self, device: str, dtype: str, kw: dict, repo: str = PARLER_REPO) -> None:
         import torch  # noqa: PLC0415
         from parler_tts import ParlerTTSForConditionalGeneration  # noqa: PLC0415
         from transformers import AutoTokenizer  # noqa: PLC0415
 
         tdtype = torch.float16 if (device.startswith("cuda") and dtype == "float16") else torch.float32
-        model = ParlerTTSForConditionalGeneration.from_pretrained(PARLER_REPO, torch_dtype=tdtype, **kw).to(device)
+        model = ParlerTTSForConditionalGeneration.from_pretrained(repo, torch_dtype=tdtype, use_safetensors=True,
+                                                                  **kw).to(device)
         model.eval()
         self.objs = {
             "model": model,
-            "tok": AutoTokenizer.from_pretrained(PARLER_REPO, **kw),
+            "tok": AutoTokenizer.from_pretrained(repo, **kw),
             "desc_tok": AutoTokenizer.from_pretrained(model.config.text_encoder._name_or_path, **kw),
             "sr": int(model.config.sampling_rate),
         }
@@ -263,7 +268,8 @@ def serve(stdin, reply) -> int:
             if cmd == "ping":
                 result = _versions()
             elif cmd == "load":
-                result = voices.load(req.get("engine", ""), req.get("device", "cuda"), req.get("dtype", "float16"))
+                result = voices.load(req.get("engine", ""), req.get("device", "cuda"), req.get("dtype", "float16"),
+                                     req.get("model"))
             elif cmd == "speak":
                 result = voices.speak(req)
             elif cmd == "unload":

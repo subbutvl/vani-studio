@@ -421,7 +421,7 @@ class VoicesTab(QWidget):
                 "." if self.clip else ", the first time this voice is used (Parler-TTS must be downloaded)."))
         else:
             self._show_clip_check(vp.check_clip(self.clip) if self.clip else None)
-        parler = p.engine == vp.PARLER
+        parler = p.engine != vp.INDICF5
         self.parler_box.setVisible(parler)
         self.clone_box.setVisible(not parler)
         kind = "Parler voice" if parler else "copied voice (IndicF5)"
@@ -441,7 +441,7 @@ class VoicesTab(QWidget):
 
         if p.description:
             return p.description
-        return STYLES.get(p.style or "", "") if p.engine == "indic-parler-tts" else ""
+        return STYLES.get(p.style or "", "") if p.engine != "indicf5" else ""
 
     def _fill_speakers(self) -> None:
         from vani.engines.parler_engine import SPEAKERS  # noqa: PLC0415
@@ -501,7 +501,7 @@ class VoicesTab(QWidget):
             return None
         style = self.style.currentData()
         desc = self.description.toPlainText().strip()
-        if p.engine == vp.PARLER:
+        if p.engine != vp.INDICF5:
             own_words = style is None or desc != STYLES.get(style, "")
             return replace(p, name=self.name.text().strip(), lang=self.lang.currentData() or "",
                            speaker=self.speaker.currentData(), style=None if own_words else style,
@@ -729,7 +729,7 @@ class VoicesTab(QWidget):
                                 speed=p.speed if p.engine == vp.INDICF5 else 1.0,
                                 out_dir=paths.job_temp_dir(job_tag), name="try", description=fields["description"])
         mm_factory, eid = self._model_manager, p.engine
-        speed = p.speed if p.engine == vp.PARLER else 1.0
+        speed = p.speed if p.engine != vp.INDICF5 else 1.0
 
         def work(progress, cancel):
             from vani.audio.recitation import RecitationSpec, build_recitation  # noqa: PLC0415

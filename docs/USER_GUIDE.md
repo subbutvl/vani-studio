@@ -184,6 +184,19 @@ separate window opens with Hugging Face's own sign-in. Paste a Read token from
 (Vani Studio never sees it). Then pick each voice model, press **Accept
 terms...**, agree on its page, and press **Download**.
 
+**Your own models.** **Add model...** takes a fine-tune or variant of AudioLDM
+2, MusicGen or Parler-TTS: pick its folder, or type its Hugging Face repo id
+(for example `facebook/musicgen-stereo-small`, a stereo MusicGen) and press
+**Check**. The dialog shows the type, size, GPU memory and licence, or why it
+cannot be used: only `.safetensors` weights are loaded, and never code that
+comes with a model. For a voice model, tick the languages it speaks. **Add and
+test** adds it and tests it at once; it then appears on the Soundscapes page
+(or as voices on the Mantras page). Your models get **Edit...**, **Turn off**
+(hide without removing) and **Remove** (the files stay; **Delete...** removes
+them). See [MODELS.md](MODELS.md), "Add your own model".
+
+![Add model](images/add_model.png)
+
 **Disk use** shows the models' total size, the temporary files (with **Clear
 temporary files**) and the free disk space. If models sit in the default
 Hugging Face cache in your user profile, **Move into the models folder** moves
