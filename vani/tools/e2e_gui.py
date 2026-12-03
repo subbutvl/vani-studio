@@ -2,6 +2,7 @@
 
     python -m vani.tools.e2e_gui [--minutes 60] [--engine audioldm2-base]
     VaniStudioCLI.exe --e2e            (the same check with the built app)
+    VaniStudioCLI.exe --e2e-mantra     (Mantras page: Gayatri 108x at 0.85x over rain, MP3 + MP4)
 
 Presses the same buttons a person would: Rain preset -> Generate (20 s) ->
 Use in Loop Extender -> cover + MP4 -> Build track. Prints timings, peak GPU
@@ -20,6 +21,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutes", type=int, default=60)
     ap.add_argument("--engine", default="audioldm2-base")
+    ap.add_argument("--mantra", action="store_true", help="check the Mantras page instead")
     a = ap.parse_args(argv)
 
     from PySide6.QtCore import QEventLoop, QTimer
@@ -47,6 +49,9 @@ def main(argv: list[str] | None = None) -> int:
             loop = QEventLoop()
             QTimer.singleShot(100, loop.quit)
             loop.exec()
+
+    if a.mantra:
+        return _mantra(win, wait_until)
 
     tab = win.soundscape
     tab.apply_preset(PRESETS[0])
@@ -77,6 +82,44 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Loop + MP4: {time.monotonic() - t1:.1f} s ({loop.panel.stage.text()})")
     print(loop.result.text())
     ok = loop.last_output is not None and loop.last_output.is_file()
+    win.close()
+    print("PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
+def _mantra(win, wait_until) -> int:
+    from vani.audio import ffmpeg_tools
+    from vani.core import paths
+
+    win.nav.setCurrentRow(2)
+    tab = win.mantras
+    tab.toggle_play = lambda: None  # no sound during the check
+    tab.seed.setValue(108)
+    tab.speed.setValue(85)
+    tab.repeats.setValue(108)
+    beds = sorted(paths.runtime_dir("soundscapes").glob("*rain*.wav"))
+    if beds:
+        tab.bed.setCurrentIndex(tab.bed.findData(str(beds[0])))
+    tab.mp4.setChecked(True)
+    t0 = time.monotonic()
+    tab.preview_btn.click()
+    wait_until(lambda: tab.job is None, 900)
+    if tab.preview_wav is None:
+        print("FAIL: preview made nothing:", tab.panel.stage.text())
+        return 1
+    print(f"Preview: {time.monotonic() - t0:.1f} s ({tab.panel.stage.text()})")
+    t1 = time.monotonic()
+    tab.build_btn.click()
+    reused = tab.job is not None and not tab.job.gpu
+    wait_until(lambda: tab.job is None, 1800)
+    print(f"Build: {time.monotonic() - t1:.1f} s, round reused: {reused} ({tab.panel.stage.text()})")
+    print(tab.result.text())
+    out = tab.last_output
+    ok = out is not None and out.is_file() and out.with_suffix(".mp4").is_file()
+    if ok:
+        m = ffmpeg_tools.loudnorm_measure(out)
+        print(f"Loudness {m['input_i']} LUFS, true peak {m['input_tp']} dBTP, "
+              f"bed: {beds[0].name if beds else 'none'}")
     win.close()
     print("PASS" if ok else "FAIL")
     return 0 if ok else 1

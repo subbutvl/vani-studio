@@ -119,7 +119,7 @@ def test_loudness_target_mp3_with_bed(tmp_path):
     assert out.suffix == ".mp3"
     measured = ffmpeg_tools.loudnorm_measure(out)
     assert float(measured["input_i"]) == pytest.approx(-16, abs=1)
-    assert float(measured["input_tp"]) <= -1.0
+    assert float(measured["input_tp"]) <= -1.5
 
 
 def test_bed_sits_22_db_under_the_voice(tmp_path):

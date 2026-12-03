@@ -167,7 +167,9 @@ def build_recitation(spec: RecitationSpec, dst: Path, progress: ProgressFn = no_
         # when the loudness range is wide (a quiet bed between rounds), which would
         # squeeze the bed up towards the voice. The limiter catches the peaks.
         gain_db = spec.loudness_lufs - float(measured["input_i"])
-        limit = 10 ** (spec.true_peak_db / 20)
+        # The limiter sees samples, not the true peak between them (and MP3 adds a
+        # little), so it sits 0.5 dB lower to keep the true peak under the target.
+        limit = 10 ** ((spec.true_peak_db - 0.5) / 20)
         final = graph + f";[mix]volume={gain_db:.3f}dB,alimiter=limit={limit:.4f}:level=false[out]"
         ffmpeg_tools.run_ffmpeg(
             [*inputs, "-filter_complex", final, "-map", "[out]", "-t", f"{total_s:.6f}",
@@ -240,12 +242,12 @@ def default_cover(title: str, dst: Path, subtitle: str = "", size: int = 1400) -
     from PySide6.QtGui import QColor, QFont, QImage, QPainter  # noqa: PLC0415
     from PySide6.QtWidgets import QApplication  # noqa: PLC0415
 
-    from vani.ui.theme import FONT_DEVANAGARI, PALETTE, load_fonts  # noqa: PLC0415
+    from vani.ui.theme import FONT_DEVANAGARI, PALETTE, load_script_fonts  # noqa: PLC0415
 
     # A full QApplication (not QGuiApplication), so the window can still open later
-    # in the same process.
+    # in the same process. Painting on a QImage is safe in a worker thread.
     app = QApplication.instance() or QApplication([])  # noqa: F841 - keeps Qt alive
-    load_fonts(scripts=True)
+    load_script_fonts()
     img = QImage(size, size, QImage.Format.Format_RGB32)
     img.fill(QColor(PALETTE.bg_window))
     p = QPainter(img)

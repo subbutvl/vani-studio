@@ -1,8 +1,8 @@
 # Vani Studio user guide
 
 This guide takes you from opening the app to a 60-minute rain track with a
-cover image, ready for YouTube or a music app. Allow about five minutes the
-first time.
+cover image, ready for YouTube or a music app, and then to a 108-round mantra
+track over that soundscape. Allow about five minutes the first time.
 
 Before you start, you need:
 
@@ -24,8 +24,8 @@ Before you start, you need:
   python -m vani.app
   ```
 
-The window has three pages on the left: **Soundscapes**, **Loop Extender** and
-**Settings**. Shortcuts: `Ctrl+1`, `Ctrl+2` and `Ctrl+3` switch pages, and
+The window has four pages on the left: **Soundscapes**, **Loop Extender**,
+**Mantras** and **Settings**. Shortcuts: `Ctrl+1` to `Ctrl+4` switch pages, and
 `Ctrl+L` shows or hides the log at the bottom.
 
 The status bar at the bottom shows what is running, which AI model is loaded,
@@ -79,7 +79,50 @@ space.
 Every track is levelled to -16 LUFS (the loudness YouTube and Spotify expect)
 with a safe peak level, and fades in and out gently.
 
-## 3. Settings
+## 3. Make a mantra track
+
+![Mantras page](images/mantras.png)
+
+The voice models are a separate one-time download that needs a free Hugging
+Face account (see [MODELS.md](MODELS.md), "Phase 2"). After that, everything
+works offline.
+
+1. Pick a **preset** (Gayatri mantra, Mahamrityunjaya mantra, Om Namah Shivaya,
+   Thirukkural 1), or paste your own verse in Devanagari or Tamil script. End
+   each half-line with । and each verse with ॥; the line under the text shows
+   what was found ("2 half-lines, 1 verse").
+2. **Language:** Sanskrit, Tamil or Hindi. **Engine:** Indic Parler-TTS (the
+   only one with Sanskrit) or IndicF5 (Tamil and Hindi, a more natural voice).
+   **Voice:** Parler's speakers (Aryan for Sanskrit, Jaya or Kavitha for Tamil,
+   Divya, Rohit, Aman or Rani for Hindi), or an IndicF5 voice clip.
+   **Style** (Parler): Calm, Chant (deepest and slowest), Expressive or Clear.
+3. **Speak each verse in one go** gives a more natural melody; the pauses at
+   each danda (0.6 s) and double danda (1.2 s) can be changed.
+4. Press **Preview one round**. The first time, the voice takes up to a minute
+   to load; then it speaks the verse once and plays it at the chosen speed.
+   Not quite right? **Another take** speaks it again with a new seed. The seed
+   of each take is shown, so you can type it into **Seed** to keep that take.
+
+![Japa track settings](images/mantras_track.png)
+
+5. **Speed** 0.75x to 1.0x (0.85x is a little slower; the pitch stays the
+   same). **Repeats** 1 to 108 (or press 1, 11, 21, 27, 54, 108), with a **Gap
+   between rounds** (2 s).
+6. **Soundscape:** none, or a clip from `soundscapes\`. It plays under the
+   voice for the whole track, 22 dB quieter by default, and fades in and out.
+7. **Title**, **Cover** (or the plain ॐ cover), **Format**, and **Also export
+   an MP4 video** for YouTube.
+8. Press **Build track**. After a preview, the build reuses that round, so it
+   needs no AI: a 108-round Gayatri with a soundscape and MP4 (about 23
+   minutes) takes about two and a half minutes. Changing the verse, voice,
+   style or pauses (or the speed, for IndicF5) needs a new take, which Build
+   makes by itself.
+
+Every round is the same take, repeated exactly, so round 108 sounds like round
+1. If a word comes out wrong, see "Pronunciation fixes" in
+[MODELS.md](MODELS.md).
+
+## 4. Settings
 
 ![Settings page](images/settings.png)
 

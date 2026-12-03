@@ -23,7 +23,8 @@ from vani.ui.widgets import QtLogBridge, label
 
 log = logging.getLogger(__name__)
 
-PAGES = ("Soundscapes", "Loop Extender", "Settings")
+PAGES = ("Soundscapes", "Loop Extender", "Mantras", "Settings")
+SETTINGS = PAGES.index("Settings")
 STATUS_INTERVAL_MS = 2000
 LOG_MAX_LINES = 2000
 SMOKE_RAM_LIMIT_MB = 120  # idle, before any AI work (PRD)
@@ -52,7 +53,7 @@ class MainWindow(QMainWindow):
         sv.setSpacing(0)
         brand = QLabel("Vani Studio")
         brand.setObjectName("brand")
-        sub = QLabel("Offline AI soundscapes")
+        sub = QLabel("Offline AI audio")
         sub.setObjectName("brandSub")
         sv.addWidget(brand)
         sv.addWidget(sub)
@@ -98,6 +99,10 @@ class MainWindow(QMainWindow):
                 w.engine_in_use.connect(lambda eid: self.engine_label.setText(f"Engine: {eid}"))
             elif index == 1:
                 w = LoopTab(self.runner)
+            elif index == 2:
+                from vani.ui.mantra_tab import MantraTab  # noqa: PLC0415 - built on first visit
+
+                w = MantraTab(self.runner, self._mm_factory)
             else:
                 w = SettingsPage(self.runner)
                 w.saved.connect(self.refresh_status)
@@ -128,8 +133,12 @@ class MainWindow(QMainWindow):
         return self.page(1)
 
     @property
-    def settings(self) -> SettingsPage:
+    def mantras(self):
         return self.page(2)
+
+    @property
+    def settings(self) -> SettingsPage:
+        return self.page(SETTINGS)
 
     # ---------- log dock ----------
     def _build_log_dock(self) -> None:
@@ -229,8 +238,9 @@ class MainWindow(QMainWindow):
                 if j._thread is not None:
                     j._thread.wait(15000)
         self.timer.stop()
-        if 0 in self._pages:
-            self._pages[0].shutdown()
+        for i in (0, 2):
+            if i in self._pages:
+                self._pages[i].shutdown()
         logging.getLogger().removeHandler(self.log_bridge)
         mm = self._mm()
         if mm is not None:

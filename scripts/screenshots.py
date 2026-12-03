@@ -63,6 +63,16 @@ def main() -> int:
     loop.mp4.setChecked(True)
     snap("loop_extender")
     win.nav.setCurrentRow(2)
+    m = win.mantras
+    tanpura = sorted((REPO / "soundscapes").glob("*tanpura*.wav"))
+    if tanpura:
+        m.bed.setCurrentIndex(max(0, m.bed.findData(str(tanpura[0]))))
+    m.mp4.setChecked(True)
+    snap("mantras")
+    bar = win._scrolls[2].verticalScrollBar()
+    bar.setValue(bar.maximum())
+    snap("mantras_track")
+    win.nav.setCurrentRow(3)
     snap("settings")
     win.close()
     return 0

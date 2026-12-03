@@ -288,7 +288,7 @@ JobPanel(pausable=True)                  # bar, stage, elapsed; signals pause_cl
 QtLogBridge()                            # logging.Handler -> .signal.message(str) on the UI thread
 
 # main_window.py
-PAGES = ("Soundscapes", "Loop Extender", "Settings")
+PAGES = ("Soundscapes", "Loop Extender", "Mantras", "Settings")   # Mantras added in P2-4
 MainWindow(runner=None, model_manager_factory=None)
   .nav, .stack, .page(i), .soundscape, .loop, .settings   # pages built on first show
   .log_view (dock, Ctrl+L), status bar: job_label, engine_label, vram_label, disk_label (every 2 s)
@@ -422,3 +422,19 @@ default_cover(title, dst, subtitle="") -> Path   # Qt, so Devanagari and Tamil a
    -1.5 dB (not loudnorm's second pass, which turns dynamic and lifts the bed). MP3 gets
    ID3 title and cover. `--recite` builds the track when `--takes` is 1; for IndicF5 the
    speed is the voice's own pace and no atempo is used.
+
+## 2.4 Mantras page — Frozen (P2-4)
+
+```python
+# vani/ui/mantra_tab.py   built on first visit (Ctrl+3); loads the script fonts once
+MantraTab(runner, model_manager_factory=None)
+    preview(new_take=False)   # GPU job: speak one round (recite, takes=1), then a 1-round WAV at speed
+    build()                   # reuses the last round when voice_key() is unchanged (CPU job), else speaks first
+    voice_key() -> tuple      # text, lang, engine, voice, style (Parler), whole verse, pauses, speed (IndicF5)
+    cancel(); shutdown()
+# vani/ui/theme.py  load_script_fonts() (once), script_font(lang, px=16)
+```
+
+Rounds live in temp/<job>/; the track goes to outputs/<title>_<N>x.<fmt> (never overwritten,
+`_2`, `_3`...), with `<title>_<N>x.cover.png` when no cover is chosen. Build releases the GPU
+before the FFmpeg work. UI tests use the fake voice helper (tests/fake_voice_helper.py).
