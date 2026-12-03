@@ -1,0 +1,32 @@
+# Voice helper environment (Phase 2): Indic Parler-TTS + IndicF5.
+#
+# A separate venv from the app's .venv, because both voice libraries need
+# transformers 4.46 while the app uses transformers 5.x. The app talks to it as
+# a helper process (P2-2). Measured on the RTX 4050 laptop, 3 Dec 2026.
+#
+# Make it (PowerShell, from the repo root):
+#   py -3.12 -m venv build\sb-parler
+#   build\sb-parler\Scripts\python.exe -m pip install torch==2.11.0 torchaudio==2.11.1 --index-url https://download.pytorch.org/whl/cu128
+#   # git-lfs is broken on this laptop and audiotools' test files are in LFS: skip them
+#   $env:GIT_CONFIG_COUNT='3'; $env:GIT_CONFIG_KEY_0='filter.lfs.process'; $env:GIT_CONFIG_VALUE_0=''
+#   $env:GIT_CONFIG_KEY_1='filter.lfs.smudge'; $env:GIT_CONFIG_VALUE_1='cat'
+#   $env:GIT_CONFIG_KEY_2='filter.lfs.required'; $env:GIT_CONFIG_VALUE_2='false'
+#   build\sb-parler\Scripts\python.exe -m pip install -r packaging\voice-requirements.txt
+#
+# pip warns about three pins below; they were tested and work:
+#   - protobuf 7: descript-audiotools declares <5, but sentencepiece 0.2.3 needs >=7.36.
+#   - pyarrow 20: datasets declares >=21, but pyarrow 21+ needs numpy 2 and IndicF5 needs numpy 1.26.
+#     (datasets is imported by IndicF5's training code only.)
+
+parler_tts @ git+https://github.com/huggingface/parler-tts.git@d108732cd57788ec86bc857d99a6cabd66663d68
+f5_tts @ git+https://github.com/ai4bharat/IndicF5.git@13f7c4d627cc10111aea8fe9c0039462cacacdc7
+transformers==4.46.1
+tokenizers==0.20.3
+huggingface_hub==0.36.2
+numpy==1.26.4
+protobuf==7.36.2
+pyarrow==20.0.0
+sentencepiece==0.2.3
+accelerate==1.16.0
+soundfile==0.14.0
+vocos==0.1.0
