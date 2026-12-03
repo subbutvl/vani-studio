@@ -14,7 +14,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout,
                                QHBoxLayout, QLineEdit, QPlainTextEdit, QSlider, QSpinBox, QVBoxLayout,
@@ -57,6 +57,8 @@ class Round:
 
 
 class MantraTab(QWidget):
+    manage_voices = Signal()
+
     def __init__(self, runner, model_manager_factory=None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("page")
@@ -115,26 +117,22 @@ class MantraTab(QWidget):
         self.lang = QComboBox()
         for code, name in indic.LANGS.items():
             self.lang.addItem(name, code)
-        self.engine = QComboBox()
-        self.engine.setMinimumWidth(230)
-        self.voice = QComboBox()
-        self.voice.setMinimumWidth(150)
-        self.style = QComboBox()
-        from vani.engines.parler_engine import STYLES  # noqa: PLC0415
-
-        for s in STYLES:
-            self.style.addItem(s.capitalize(), s)
-        self.style.setToolTip("How Parler delivers the verse. Chant is deepest and slowest.")
+        self.profile = QComboBox()
+        self.profile.setMinimumWidth(320)
+        self.profile.setToolTip("Voices are made and changed on the Voices page")
+        self.profiles = []
+        self.voices_btn = button("Voices...", "secondary", "Make your own voice, or change one, on the Voices page")
+        self.voices_btn.clicked.connect(self.manage_voices.emit)
         self.seed = QSpinBox()
         self.seed.setRange(-1, 2**31 - 2)
         self.seed.setValue(-1)
         self.seed.setSpecialValueText("Random")
         self.seed.setToolTip("Same verse, voice and seed = the same recitation again")
-        for col, (name, w) in enumerate((("Language", self.lang), ("Engine", self.engine), ("Voice", self.voice),
-                                         ("Style", self.style), ("Seed", self.seed))):
+        for col, (name, w) in enumerate((("Language", self.lang), ("Voice profile", self.profile), ("", self.voices_btn),
+                                         ("Seed", self.seed))):
             grid.addWidget(label(name, "muted"), 0, col)
             grid.addWidget(w, 1, col)
-        grid.setColumnStretch(5, 1)
+        grid.setColumnStretch(4, 1)
         lay.addLayout(grid)
         row = QHBoxLayout()
         self.whole_verse = QCheckBox("Speak each verse in one go (a more natural melody)")
@@ -256,7 +254,7 @@ class MantraTab(QWidget):
         outer.addStretch(1)
 
         self.lang.currentIndexChanged.connect(self._lang_changed)
-        self.engine.currentIndexChanged.connect(self._engine_changed)
+        self.profile.currentIndexChanged.connect(self._profile_changed)
         self._lang_changed()
         self._speed_changed()
         self._sync()
@@ -309,43 +307,47 @@ class MantraTab(QWidget):
         lang = self.lang_code()
         self.text.setFont(theme.script_font(lang))
         theme.set_line_height(self.text)
-        current = self.engine.currentData()
-        self.engine.blockSignals(True)
-        self.engine.clear()
-        for eid, (name, langs, _) in TTS_ENGINES.items():
-            if lang not in langs:
-                continue
-            text = name + (" (experimental for Sanskrit)" if eid == "indicf5" and lang == "sa" else "")
-            if not _downloaded(eid):
-                text += "  (not downloaded)"
-            self.engine.addItem(text, eid)
-        i = self.engine.findData(current)
-        self.engine.setCurrentIndex(max(0, i))
-        self.engine.blockSignals(False)
-        self._engine_changed()
+        self.refresh_profiles()
         self._text_changed()
 
-    def _engine_changed(self) -> None:
-        eid, lang = self.engine.currentData(), self.lang_code()
-        self.voice.clear()
-        if eid == "indicf5":
-            from vani.engines.indicf5_engine import DEFAULT_VOICE, list_voices  # noqa: PLC0415
+    def refresh_profiles(self, select: str | None = None) -> None:
+        """Fill the Voice profile box for the language: built-in voices, then yours."""
+        from vani.voice import profiles as vp  # noqa: PLC0415
 
-            for v in list_voices():
-                self.voice.addItem(v, v)
-            self.voice.setCurrentIndex(max(0, self.voice.findData(DEFAULT_VOICE[lang])))
-            self.voice.setToolTip("IndicF5 copies the voice in a short clip. Your own voices go in "
-                                  "models\\custom\\voices (see docs/MODELS.md).")
-        else:
-            from vani.engines.parler_engine import SPEAKERS  # noqa: PLC0415
+        lang = self.lang_code()
+        current = select or self.profile.currentData()
+        downloaded = {eid: _downloaded(eid) for eid in TTS_ENGINES}
+        every = vp.list_profiles(lang)
+        self.profiles = [p for p in every if not p.builtin] + [p for p in every if p.builtin]
+        self.profile.blockSignals(True)
+        self.profile.clear()
+        for p in self.profiles:
+            text = p.label
+            if p.engine == "indicf5" and lang == "sa":
+                text += ", experimental for Sanskrit"
+            if not downloaded.get(p.engine, False):
+                text += "  (not downloaded)"
+            self.profile.addItem(text, p.id)
+        default = next((p.id for p in self.profiles if p.builtin), None)
+        i = self.profile.findData(current)
+        self.profile.setCurrentIndex(i if i >= 0 else max(0, self.profile.findData(default)))
+        self.profile.blockSignals(False)
+        self._profile_changed(keep_speed=i >= 0)
 
-            for s in SPEAKERS[lang]:
-                self.voice.addItem(s, s)
-            self.voice.setToolTip("Parler-TTS's named speakers for this language")
-        self.style.setEnabled(eid != "indicf5" and self.job is None)
-        self.style.setToolTip("IndicF5 copies the delivery of its voice clip" if eid == "indicf5"
-                              else "How Parler delivers the verse. Chant is deepest and slowest.")
+    def current_profile(self):
+        pid = self.profile.currentData()
+        return next((p for p in self.profiles if p.id == pid), None)
+
+    def engine_id(self) -> str | None:
+        p = self.current_profile()
+        return p.engine if p is not None else None
+
+    def _profile_changed(self, *_, keep_speed: bool = False) -> None:
+        p = self.current_profile()
+        if p is not None and not keep_speed:
+            self.speed.setValue(int(round(p.speed * 100)))
         self._speed_changed()
+        self._sync()
 
     def _text_changed(self) -> None:
         text = self.text.toPlainText()
@@ -362,7 +364,7 @@ class MantraTab(QWidget):
             return
         self.speed_label.setText(f"{v / 100:.2f}x")
         how = ("IndicF5 speaks slower itself, so a new speed needs a new preview."
-               if self.engine.currentData() == "indicf5" else "Slowed after speaking; the pitch stays the same.")
+               if self.engine_id() == "indicf5" else "Slowed after speaking; the pitch stays the same.")
         self.speed.setToolTip(how)
 
     def _pick_cover(self) -> None:
@@ -390,16 +392,16 @@ class MantraTab(QWidget):
             return
         busy = self.job is not None
         has_text = bool(self.text.toPlainText().strip())
-        for w in (self.text, self.lang, self.engine, self.voice, self.seed, self.whole_verse, self.pause_danda,
+        for w in (self.text, self.lang, self.profile, self.voices_btn, self.seed, self.whole_verse, self.pause_danda,
                   self.pause_double, self.speed, self.repeats, self.gap, self.bed, self.bed_db, self.title,
                   self.cover_btn, self.fmt, self.mp4, *self.preset_buttons, *self.repeat_buttons):
             w.setEnabled(not busy)
-        self.style.setEnabled(not busy and self.engine.currentData() != "indicf5")
         self.cover_clear.setEnabled(not busy and self.cover is not None)
-        self.preview_btn.setEnabled(not busy and has_text)
+        has_voice = self.current_profile() is not None
+        self.preview_btn.setEnabled(not busy and has_text and has_voice)
         self.retake_btn.setEnabled(not busy and has_text and self.round is not None)
         self.play_btn.setEnabled(not busy and self.preview_wav is not None)
-        self.build_btn.setEnabled(not busy and has_text)
+        self.build_btn.setEnabled(not busy and has_text and has_voice)
 
     # ---------- settings ----------
     def speed_value(self) -> float:
@@ -407,10 +409,10 @@ class MantraTab(QWidget):
 
     def voice_key(self) -> tuple:
         """Everything that changes the spoken round (not the track around it)."""
-        eid = self.engine.currentData()
-        return (self.text.toPlainText().strip(), self.lang_code(), eid, self.voice.currentData(),
-                self.style.currentData() if eid != "indicf5" else None, self.whole_verse.isChecked(),
-                self.pause_danda.value(), self.pause_double.value(),
+        p = self.current_profile()
+        eid = p.engine if p is not None else None
+        return (self.text.toPlainText().strip(), self.lang_code(), p.id if p else None, p.key()[:5] if p else None,
+                self.whole_verse.isChecked(), self.pause_danda.value(), self.pause_double.value(),
                 self.speed_value() if eid == "indicf5" else None)
 
     def _round_reusable(self) -> bool:
@@ -422,12 +424,13 @@ class MantraTab(QWidget):
         """The worker function that speaks one round (runs in the job thread)."""
         from vani.voice import recite as rc  # noqa: PLC0415
 
-        eid = self.engine.currentData()
-        opts = rc.ReciteOptions(self.text.toPlainText(), self.lang_code(), eid, self.voice.currentData(),
-                                self.style.currentData() or "calm", seed, 1, self.whole_verse.isChecked(),
-                                self.speed_value() if eid == "indicf5" else 1.0, self.pause_danda.value(),
-                                self.pause_double.value(), out_dir=paths.job_temp_dir(job_tag),
-                                name=self.title.text().strip() or None)
+        p = self.current_profile()
+        eid, f = p.engine, p.tts_fields()
+        opts = rc.ReciteOptions(self.text.toPlainText(), self.lang_code(), eid, f["voice"], f["style"], seed, 1,
+                                self.whole_verse.isChecked(), self.speed_value() if eid == "indicf5" else 1.0,
+                                self.pause_danda.value(), self.pause_double.value(),
+                                out_dir=paths.job_temp_dir(job_tag), name=self.title.text().strip() or None,
+                                description=f["description"], profile=p.id)
         key = self.voice_key()
         mm_factory = self._model_manager
 
@@ -453,7 +456,7 @@ class MantraTab(QWidget):
     def _spec(self, round_wav: Path, repeats: int | None = None, preview: bool = False):
         from vani.audio.recitation import RecitationSpec  # noqa: PLC0415
 
-        eid = self.engine.currentData()
+        eid = self.engine_id()
         bed = self.bed.currentData()
         return RecitationSpec(
             round_wav, speed=1.0 if eid == "indicf5" else self.speed_value(),

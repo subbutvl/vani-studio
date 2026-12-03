@@ -89,11 +89,12 @@ def test_theme_qss_uses_only_palette_colours():
     assert colours and {c.upper() for c in colours} <= allowed
 
 
-def test_window_has_five_pages_and_status(window):
+def test_window_has_six_pages_and_status(window):
     from vani.ui.main_window import PAGES
 
-    assert window.nav.count() == len(PAGES) == 5
-    for i in range(5):
+    assert window.nav.count() == len(PAGES) == 6
+    assert PAGES[3:] == ("Voices", "Models", "Settings")
+    for i in range(6):
         window.nav.setCurrentRow(i)
         assert window.stack.currentWidget().widget() is window.page(i)
     assert window.vram_label.text()
@@ -221,17 +222,22 @@ def mantras(window, monkeypatch):
     return tab
 
 
-def test_mantras_engines_and_voices_follow_the_language(mantras):
+def _profile_ids(tab):
+    return [tab.profile.itemData(i) for i in range(tab.profile.count())]
+
+
+def test_mantras_voice_profiles_follow_the_language(mantras):
     tab = mantras
     assert tab.lang_code() == "sa" and tab.title.text() == "Gayatri mantra"
-    assert [tab.voice.itemData(i) for i in range(tab.voice.count())] == ["Aryan"]
+    assert tab.profile.currentData() == "parler-aryan-calm" and tab.engine_id() == "indic-parler-tts"
+    assert "parler-jaya-calm" not in _profile_ids(tab)
     tab.apply_preset(next(v for v in __import__("vani.text.presets", fromlist=["x"]).PRESETS if v.lang == "ta"))
     assert tab.lang_code() == "ta"
     assert tab.text.font().families()[0] == "Noto Serif Tamil"
-    assert {tab.engine.itemData(i) for i in range(tab.engine.count())} == {"indic-parler-tts", "indicf5"}
-    assert [tab.voice.itemData(i) for i in range(tab.voice.count())] == ["Jaya", "Kavitha"]
-    tab.engine.setCurrentIndex(tab.engine.findData("indicf5"))
-    assert not tab.style.isEnabled() and tab.voice.currentData() == "parler-jaya"
+    ids = _profile_ids(tab)
+    assert ids[0] == "parler-jaya-calm" and "indicf5-parler-kavitha" in ids and "parler-aryan-calm" not in ids
+    tab.profile.setCurrentIndex(tab.profile.findData("indicf5-parler-jaya"))
+    assert tab.engine_id() == "indicf5" and "new preview" in tab.speed.toolTip()
     assert "verse" in tab.summary.text()
 
 
@@ -261,8 +267,8 @@ def test_mantras_preview_then_build_reuses_the_round(mantras, qtbot, app_dir):
 
     assert str(ID3(out)["TIT2"]) == "Test japa"
 
-    tab.style.setCurrentIndex(tab.style.findData("chant"))
-    assert not tab._round_reusable()  # a new style needs a new take
+    tab.profile.setCurrentIndex(tab.profile.findData("parler-aryan-chant"))
+    assert not tab._round_reusable()  # another voice needs a new take
 
 
 def test_mantras_cancel_keeps_nothing(mantras, qtbot):
@@ -290,7 +296,7 @@ def test_models_page_test_then_delete(window, qtbot, app_dir, monkeypatch):
     registry.register(EngineSpec("fake-mine", f"{__name__}:FakeUiEngine", local_path=str(folder),
                                  display_name="Fake mine"))
     try:
-        window.nav.setCurrentRow(3)
+        window.nav.setCurrentRow(4)
         tab = window.models
         monkeypatch.setattr(tab, "toggle_play", lambda: None)
         tab.refresh()
@@ -318,3 +324,97 @@ def test_models_page_test_then_delete(window, qtbot, app_dir, monkeypatch):
 
 def test_settings_has_no_models_card(window):
     assert not hasattr(window.settings, "models_tree")
+
+
+# ---- Voices page ----------------------------------------------------------------
+
+def _tone_wav(path, seconds, sr=44100):
+    import soundfile as sf
+
+    t = np.arange(int(seconds * sr)) / sr
+    a = (0.3 * np.sin(2 * np.pi * 220 * t) * ((t % 0.55) < 0.4)).astype(np.float32)
+    sf.write(path, a, sr, subtype="PCM_16")
+    return path
+
+
+def test_voices_parler_profile_try_save_and_use(mantras, window, qtbot, app_dir):
+    from vani.voice import profiles as vp
+
+    window.nav.setCurrentRow(3)
+    tab = window.voices
+    tab.toggle_play = lambda *a: None
+    tab.select("parler-aryan-chant")
+    assert not tab.name.isEnabled() and not tab.save_btn.isEnabled() and tab.try_btn.isEnabled()
+    assert "temple" in tab.description.toPlainText()
+    tab.new_profile("indic-parler-tts")
+    tab.name.setText("Cave chant")
+    tab.description.setPlainText("{speaker} chants very slowly in a deep voice, in a cave.")
+    assert tab.style.currentData() is None  # own words
+    tab.speed.setValue(80)
+    tab.try_it()
+    qtbot.waitUntil(lambda: tab.job is None, timeout=60000)
+    assert tab.try_wav is not None and tab.try_wav.is_file(), tab.panel.stage.text()
+    tab.save()
+    p = vp.find("Cave chant", "sa")
+    assert p.description.endswith("in a cave.") and p.speed == 0.8 and p.style is None
+    assert tab.current.id == p.id and tab.delete_btn.isEnabled()
+
+    window.nav.setCurrentRow(2)
+    m = window.mantras
+    m.profile.setCurrentIndex(m.profile.findData(p.id))
+    assert m.speed.value() == 80 and "yours" in m.profile.currentText()
+
+    from PySide6.QtWidgets import QMessageBox
+
+    monkey = QMessageBox.question
+    QMessageBox.question = lambda *a, **k: QMessageBox.StandardButton.Yes
+    try:
+        window.nav.setCurrentRow(3)
+        tab.delete_profile()
+    finally:
+        QMessageBox.question = monkey
+    assert m.profile.findData(p.id) == -1
+    with pytest.raises(KeyError):
+        vp.get(p.id)
+
+
+def test_voices_copied_voice_checks_consent_and_saves(mantras, window, qtbot, app_dir, tmp_path):
+    from vani.core import paths
+    from vani.voice import profiles as vp
+
+    window.nav.setCurrentRow(3)
+    tab = window.voices
+    tab.toggle_play = lambda *a: None
+    tab.new_profile("indicf5")
+    tab.name.setText("My voice")
+    tab.use_clip(_tone_wav(tmp_path / "short.wav", 3))
+    assert "Too short" in tab.clip_problems.text() and not tab.save_btn.isEnabled()
+    tab.use_clip(_tone_wav(tmp_path / "good.wav", 8))
+    assert tab.clip_info.text().startswith("Clip ready") and not tab.save_btn.isEnabled()
+    tab.transcript.setPlainText("அகர முதல எழுத்தெல்லாம்")
+    assert not tab.save_btn.isEnabled() and not tab.try_btn.isEnabled()  # no consent yet
+    tab.consent.setChecked(True)
+    assert tab.save_btn.isEnabled() and tab.try_btn.isEnabled()
+    tab.try_it()
+    qtbot.waitUntil(lambda: tab.job is None, timeout=60000)
+    assert tab.try_wav is not None, tab.panel.stage.text()
+    assert not (paths.voices_dir() / "my-my-voice.wav").exists()  # Try it saves nothing
+    tab.save()
+    p = vp.get("my-my-voice")
+    assert p.consent and (paths.voices_dir() / "my-my-voice.wav").is_file()
+    assert vp.transcript_of(p) == "அகர முதல எழுத்தெல்லாம்"
+    m = window.mantras
+    assert m.profile.findData("my-my-voice") >= 0  # a copied voice speaks every language
+
+
+def test_recorder_converts_samples():
+    from PySide6.QtMultimedia import QAudioFormat
+
+    from vani.ui.voices_tab import Recorder
+
+    fmt = QAudioFormat()
+    fmt.setSampleFormat(QAudioFormat.SampleFormat.Int16)
+    fmt.setChannelCount(2)
+    data = np.array([16384, -16384, 32767, 32767], "<i2").tobytes()
+    a = Recorder.to_float(data, fmt)
+    assert a.shape == (2,) and a[0] == pytest.approx(0.0) and a[1] == pytest.approx(1.0, abs=1e-3)

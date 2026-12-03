@@ -95,7 +95,7 @@ def run(out: Callable[[str], None] = print) -> int:
         if models_there:
             line(WARN, "Duplicate cache",
                  f"{dup} holds {len(models_there)} model(s) the app does not use. Move them into the "
-                 "models folder with:  python -m vani.audio.storage --adopt-default-cache")
+                 "models folder: Models page > Move into the models folder")
         else:
             line(OK, "Duplicate cache", f"none ({dup} exists but holds no models)")
     else:

@@ -82,7 +82,14 @@ class IndicF5Engine(HelperTtsEngine):
         return {"ref_wav": str(wav), "ref_text": txt.read_text(encoding="utf-8").strip(), "speed": req.speed}
 
     def ensure_voice(self, voice_id: str) -> tuple[Path, Path]:
-        """The voice's two files; makes a built-in parler-* voice the first time."""
+        """The voice's two files; makes a built-in parler-* voice the first time.
+        A full path to a .wav (with its .txt beside it) is a clip not saved yet: the
+        Voices page's Try it."""
+        p = Path(voice_id)
+        if p.is_absolute() and p.suffix.lower() == ".wav":
+            if p.is_file() and p.with_suffix(".txt").is_file():
+                return p, p.with_suffix(".txt")
+            raise ValueError(f"The voice clip {p} or its transcript is missing.")
         wav, txt = voice_files(voice_id)
         if wav.is_file() and txt.is_file():
             return wav, txt

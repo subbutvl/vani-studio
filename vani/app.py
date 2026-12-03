@@ -53,11 +53,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--lang", choices=["sa", "hi", "ta"], help="language of --recite (sa, hi or ta)")
     parser.add_argument("--voice", help="with --recite: a Parler speaker (Aryan, Jaya, Divya, ...) or an "
                                         "IndicF5 voice (parler-jaya, or your own in models/custom/voices)")
+    parser.add_argument("--profile", help="with --recite: a voice profile from the Voices page, by name or id "
+                                          "(sets the engine, voice, style and speed; see python -m vani.voice.profiles)")
     parser.add_argument("--style", default="calm", help="with --recite (Parler): calm | chant | expressive | clear")
     parser.add_argument("--takes", type=int, default=1, help="with --recite: 1-5 versions to choose from")
     parser.add_argument("--whole-verse", action="store_true",
                         help="with --recite: speak each verse in one go instead of half-line by half-line")
-    parser.add_argument("--speed", type=float, default=1.0,
+    parser.add_argument("--speed", type=float, default=None,
                         help="with --recite: 0.75-1.0 (0.85 = a little slower; pitch is kept)")
     parser.add_argument("--repeats", type=int, default=1, help="with --recite: japa rounds, 1-108")
     parser.add_argument("--gap", type=float, default=2.0, help="with --recite: seconds of silence between rounds")
@@ -79,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--e2e", action="store_true", help=argparse.SUPPRESS)  # developer check, see BUILD.md
     parser.add_argument("--e2e-mantra", action="store_true", help=argparse.SUPPRESS)  # developer check
     parser.add_argument("--e2e-models", action="store_true", help=argparse.SUPPRESS)  # developer check
+    parser.add_argument("--e2e-voices", action="store_true", help=argparse.SUPPRESS)  # developer check
     parser.add_argument("--hf-login", action="store_true",
                         help="sign in to Hugging Face once, for the gated voice models")
     parser.add_argument("--minutes", type=int, default=60, help=argparse.SUPPRESS)
@@ -121,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
 
         return recite_cli(args.recite, args.lang, args.engine, args.voice, args.style, args.seed,
                           args.takes, args.whole_verse, args.speed, args.repeats, args.gap, args.bed,
-                          args.bed_db, args.cover, args.title, args.mp4, args.format)
+                          args.bed_db, args.cover, args.title, args.mp4, args.format, args.profile)
 
     if args.hf_login:
         from vani.models.catalog import hf_login_main  # noqa: PLC0415
@@ -132,6 +135,11 @@ def main(argv: list[str] | None = None) -> int:
         from vani.tools import e2e_gui  # noqa: PLC0415
 
         return e2e_gui.main(["--models"])
+
+    if args.e2e_voices:
+        from vani.tools import e2e_gui  # noqa: PLC0415
+
+        return e2e_gui.main(["--voices"])
 
     if args.e2e_mantra:
         from vani.tools import e2e_gui  # noqa: PLC0415

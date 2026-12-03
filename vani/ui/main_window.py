@@ -23,7 +23,8 @@ from vani.ui.widgets import QtLogBridge, label
 
 log = logging.getLogger(__name__)
 
-PAGES = ("Soundscapes", "Loop Extender", "Mantras", "Models", "Settings")
+PAGES = ("Soundscapes", "Loop Extender", "Mantras", "Voices", "Models", "Settings")
+VOICES, MODELS = PAGES.index("Voices"), PAGES.index("Models")
 SETTINGS = PAGES.index("Settings")
 STATUS_INTERVAL_MS = 2000
 LOG_MAX_LINES = 2000
@@ -103,7 +104,13 @@ class MainWindow(QMainWindow):
                 from vani.ui.mantra_tab import MantraTab  # noqa: PLC0415 - built on first visit
 
                 w = MantraTab(self.runner, self._mm_factory)
-            elif index == 3:
+                w.manage_voices.connect(lambda: self.nav.setCurrentRow(VOICES))
+            elif index == VOICES:
+                from vani.ui.voices_tab import VoicesTab  # noqa: PLC0415
+
+                w = VoicesTab(self.runner, self._mm_factory)
+                w.profiles_changed.connect(self._profiles_changed)
+            elif index == MODELS:
                 from vani.ui.models_tab import ModelsTab  # noqa: PLC0415
 
                 w = ModelsTab(self.runner, self._mm_factory)
@@ -125,7 +132,10 @@ class MainWindow(QMainWindow):
     def show_page(self, index: int) -> None:
         if index < 0:
             return
+        built = index in self._pages
         self.page(index)
+        if built and index == 2:
+            self._pages[2].refresh_profiles()  # a model downloaded or a voice made meanwhile
         self.stack.setCurrentWidget(self._scrolls[index])
 
     @property
@@ -141,8 +151,16 @@ class MainWindow(QMainWindow):
         return self.page(2)
 
     @property
+    def voices(self):
+        return self.page(VOICES)
+
+    @property
     def models(self):
-        return self.page(3)
+        return self.page(MODELS)
+
+    def _profiles_changed(self) -> None:
+        if 2 in self._pages:
+            self._pages[2].refresh_profiles()
 
     @property
     def settings(self) -> SettingsPage:
@@ -246,7 +264,7 @@ class MainWindow(QMainWindow):
                 if j._thread is not None:
                     j._thread.wait(15000)
         self.timer.stop()
-        for i in (0, 2, 3):
+        for i in (0, 2, VOICES, MODELS):
             if i in self._pages:
                 self._pages[i].shutdown()
         logging.getLogger().removeHandler(self.log_bridge)

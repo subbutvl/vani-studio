@@ -184,10 +184,18 @@ Options:
 
 **IndicF5 voices.** IndicF5 copies the voice in a short clip. The built-in
 `parler-*` voices are made by Parler-TTS the first time you use them (saved in
-`models\custom\voices\`). For your own voice, record 6 to 15 seconds of clear
-speech and save it there as `my-voice.wav`, with exactly what you said in
-`my-voice.txt`; then use `--voice my-voice`. Only use voices you have
-permission to copy.
+`models\custom\voices\`). Make your own on the **Voices** page (import or
+record a 6 to 15 s clip, type what it says, tick the permission box); see the
+[user guide](USER_GUIDE.md), "4. Voices". A `.wav` plus `.txt` pair dropped
+into that folder by hand still works too, as `--voice <name>`. Only use voices
+you have permission to copy.
+
+**Voice profiles.** `--profile "Temple chant"` uses a profile from the Voices
+page (by name or id) and sets the engine, voice, style or description, and
+speed in one go; `--speed` still overrides its speed.
+`python -m vani.voice.profiles` lists them, and
+`python -m vani.voice.profiles --check clip.wav` checks a clip the same way the
+Voices page does.
 
 **Pronunciation fixes.** If a word comes out wrong, add it to
 `pronunciations.json` (beside `config.json`, created on the first

@@ -288,7 +288,8 @@ JobPanel(pausable=True)                  # bar, stage, elapsed; signals pause_cl
 QtLogBridge()                            # logging.Handler -> .signal.message(str) on the UI thread
 
 # main_window.py
-PAGES = ("Soundscapes", "Loop Extender", "Mantras", "Models", "Settings")   # Mantras P2-4, Models P3-1
+PAGES = ("Soundscapes", "Loop Extender", "Mantras", "Voices", "Models", "Settings")   # Mantras P2-4,
+                                                                                    # Models P3-1, Voices P3-2
 MainWindow(runner=None, model_manager_factory=None)
   .nav, .stack, .page(i), .soundscape, .loop, .settings   # pages built on first show
   .log_view (dock, Ctrl+L), status bar: job_label, engine_label, vram_label, disk_label (every 2 s)
@@ -458,3 +459,29 @@ duplicate_cache() -> list[str]                  # repos in the default cache not
 
 Settings keeps folders, GPU limit, temp purge and offline mode. `--e2e-models` deletes IndicF5,
 downloads it again and tests it through the window.
+
+## 3.3 Voice profiles and Voices page — Frozen (P3-2)
+
+```python
+# vani/voice/profiles.py   models/custom/voices/profiles.json (+ <voice>.wav / .txt per copied voice)
+VoiceProfile(id, name, engine, lang="", speaker=None, style=None, description=None, voice=None,
+             speed=0.85, consent=False, builtin=False, created="")   # lang "" = any (copied voices)
+  .tts_fields() -> {voice, style, description}; .key(); .label; .speaks(lang)
+list_profiles(lang=None)        # built-in (Parler speaker x style, IndicF5 parler-*), yours, hand-made pairs
+get(id); find(name_or_id, lang=None); new_id(name) -> "my-<slug>"
+save(profile, clip=None, transcript=None)   # validate(); IndicF5 needs consent, a usable clip, words
+delete(id) -> files             # a copied voice's files go to the Recycle Bin (recycle())
+check_clip(wav) -> ClipCheck(seconds, peak_db, rms_db, noise_db, problems, warnings)
+                                # 6-15 s; silent / too quiet (< -35 dB) / clipped refuse; noise warns
+prepare_clip(src, dst) -> ClipCheck   # FFmpeg -> 24 kHz mono, trim quiet ends (-45 dB, 150 ms kept)
+# TtsRequest.description (Parler: own words, {speaker} filled in); ReciteOptions.description, .profile
+# IndicF5Engine.ensure_voice accepts a full path to an unsaved .wav with its .txt (Try it)
+# vani/ui/voices_tab.py  VoicesTab(runner, model_manager_factory=None), signal profiles_changed;
+#   new_profile(engine), copy_profile, save, delete_profile, use_clip(path), toggle_record, try_it
+#   Recorder(QObject): QAudioSource 24 kHz mono int16 (or the device's format), stops at 15 s
+# vani/ui/mantra_tab.py  one Voice profile box (yours first), refresh_profiles(), engine_id()
+```
+
+`--recite --profile NAME` uses a profile. `--e2e-voices` makes a Parler profile in own words, checks
+that a silent recording is refused, copies a voice from a clip with IndicF5, uses each on the
+Mantras page, then deletes them.
