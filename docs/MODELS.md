@@ -149,8 +149,17 @@ python -m vani.app --recite "Gayatri mantra" --lang sa
 python -m vani.app --recite "Thirukkural 1" --lang ta --engine indicf5 --speed 0.85
 ```
 
+A finished japa track: 108 rounds at 0.85x with a tanpura drone under the voice,
+plus an MP4 for YouTube (about 2.5 minutes to make on an RTX 4050):
+
+```powershell
+python -m vani.app --recite "Gayatri mantra" --lang sa --speed 0.85 --repeats 108 --bed soundscapes\tanpura.wav --mp4
+```
+
 The built app does the same: `.\dist\VaniStudio\VaniStudioCLI.exe --recite ...`.
-WAVs go to `outputs\`. Options:
+Everything goes to `outputs\`: the spoken round as a WAV, and (with one take)
+the finished track as an MP3 at 320 kbps, -16 LUFS, with its title and cover.
+Options:
 
 | Option | What it does |
 | --- | --- |
@@ -159,8 +168,16 @@ WAVs go to `outputs\`. Options:
 | `--engine` | `indic-parler-tts` (default; the only one with Sanskrit) or `indicf5` |
 | `--voice` | Parler: `Aryan` (sa), `Jaya` or `Kavitha` (ta), `Divya`, `Rohit`, `Aman` or `Rani` (hi). IndicF5: `parler-jaya`, `parler-divya`, ... or your own voice |
 | `--style` | Parler's delivery: `calm` (default), `chant`, `expressive`, `clear` |
-| `--speed` | IndicF5's own pace, 0.5 to 1.5 (0.85 is a little slower) |
-| `--takes N` | Make 1 to 5 versions with different seeds, to keep the best |
+| `--speed` | 0.75 to 1.0 (0.85 is a little slower). The pitch stays the same. IndicF5 slows its own speech; Parler's take is stretched afterwards |
+| `--takes N` | Make 1 to 5 versions with different seeds, to keep the best. With more than one take only the takes are saved: pick one, then run again with its `--seed` to make the track |
+| `--repeats N` | Japa rounds, 1 to 108 (the voice speaks once; the round is repeated exactly) |
+| `--gap S` | Seconds of silence between rounds (default 2) |
+| `--bed FILE` | A soundscape clip to play under the voice, looped seamlessly to the full length, fading in and out |
+| `--bed-db DB` | How far under the voice the soundscape sits (default -22) |
+| `--cover FILE` | The cover image (default: a plain cover with ॐ and the title) |
+| `--title TEXT` | The track title (default: the preset name or the first line) |
+| `--format` | `mp3` (default), `wav` or `flac` |
+| `--mp4` | Also a 1080p still-image MP4 for YouTube |
 | `--whole-verse` | Speak each verse in one go (a more natural melody) instead of half-line by half-line |
 | `--seed N` | Make the same recitation again |
 
