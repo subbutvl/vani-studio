@@ -191,8 +191,7 @@ def recite_cli(text_arg: str, lang: str, engine_id: str | None = None, voice: st
         track = RecitationSpec(Path("."), track_speed, repeats, gap, Path(bed) if bed else None, bed_db,
                                out_format=out_format)
         try:  # check the track settings before the voice spends a minute loading
-            track.round_wav = Path(__file__)
-            track.validate()
+            track.validate(need_round=False)
         except (ValueError, OSError) as exc:
             print(f"Cannot build the track: {exc}")
             return 2

@@ -168,3 +168,12 @@ def test_default_cover_draws_indic_titles(tmp_path):
     # Something was drawn in the title area (not only the background colour).
     band = np.asarray(img.convert("L").crop((100, 800, 1300, 1100)))
     assert band.std() > 5
+
+
+def test_settings_check_before_the_round_exists(tmp_path):
+    # --recite checks the track settings before speaking, when there is no round yet
+    # (in the exe there is no source file to stand in for it).
+    spec = RecitationSpec(tmp_path / "not-spoken-yet.wav", speed=0.85, repeats=108)
+    spec.validate(need_round=False)
+    with pytest.raises(FileNotFoundError):
+        spec.validate()

@@ -54,8 +54,9 @@ class RecitationSpec:
     true_peak_db: float = -1.5
     mp3_kbps: int = 320
 
-    def validate(self) -> None:
-        if not Path(self.round_wav).is_file():
+    def validate(self, need_round: bool = True) -> None:
+        """need_round=False checks only the settings (before the round is spoken)."""
+        if need_round and not Path(self.round_wav).is_file():
             raise FileNotFoundError(2, "Recitation round not found", str(self.round_wav))
         if not 0.75 <= self.speed <= 1.0:
             raise ValueError("Speed must be 0.75x to 1.0x.")
