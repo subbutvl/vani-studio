@@ -293,7 +293,7 @@ MainWindow(runner=None, model_manager_factory=None)
   .nav, .stack, .page(i), .soundscape, .loop, .settings   # pages built on first show
   .log_view (dock, Ctrl+L), status bar: job_label, engine_label, vram_label, disk_label (every 2 s)
   closeEvent: asks before cancelling running jobs; releases the loaded model
-run_app(argv, smoke_seconds=None) -> int  # smoke: RSS < 120 MB and torch not imported -> 0
+run_app(argv, smoke_seconds=None) -> int  # smoke: private memory < 120 MB (Task Manager) and torch not imported -> 0; prints working set too
 ```
 
 Rules: the window never imports torch (VRAM is read with `read_vram()` and shows
