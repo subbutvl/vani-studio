@@ -112,8 +112,27 @@ nothing clashes with other projects.
    Expected last line: `Successfully installed ... vani-studio-0.0.1 ...`.
    This takes a few minutes (PySide6 is about 200 MB).
 
-> PR 2 adds one more install here: PyTorch with CUDA and the AI libraries
-> (`.[gpu]`). It is not needed yet.
+4. Install PyTorch with CUDA (the GPU version, about 3 GB). It comes from
+   PyTorch's own download site, so it is a separate command:
+
+   ```powershell
+   python -m pip install torch --index-url https://download.pytorch.org/whl/cu128
+   ```
+
+5. Install the other AI libraries:
+
+   ```powershell
+   python -m pip install -e ".[gpu,dev]"
+   ```
+
+6. Check that PyTorch sees your GPU:
+
+   ```powershell
+   python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+   ```
+
+   Expected: something like `2.11.0+cu128 True`. If it says `+cpu` or `False`,
+   see [TROUBLESHOOTING.md](TROUBLESHOOTING.md#pytorch-says-cuda-is-not-available).
 
 ## Step 6. Put FFmpeg in the `bin` folder
 
@@ -147,7 +166,7 @@ python -m vani.app --selftest
 Expected output (your paths may differ):
 
 ```text
-Vani Studio 0.0.1 self-test
+Vani Studio 0.2.0 self-test
 ------------------------------------------------------------
 [OK  ] Python           3.12.2 (...\vani-studio\.venv\Scripts\python.exe)
 [OK  ] App folder       D:\OrganizedProjects\AI-Experiments\vani-studio
@@ -165,7 +184,7 @@ Vani Studio 0.0.1 self-test
 [OK  ] ffprobe          ...\vani-studio\bin\ffprobe.exe
 [OK  ] Fonts            16 of 16 found in ...\vani-studio\assets\fonts
 [OK  ] HF_HOME          ...\vani-studio\models\hf
-[WARN] CUDA             PyTorch not installed yet (it arrives with the AI engines in PR 2)
+[OK  ] CUDA             NVIDIA GeForce RTX 4050 Laptop GPU, 5.0 of 6.0 GB VRAM free
 [OK  ] Duplicate cache  none found
 ------------------------------------------------------------
 Self-test passed.
@@ -183,10 +202,31 @@ python -m pytest
 ```
 
 Expected: the last line says `passed` with no `failed` (about 50 tests, under a
-minute; the audio tests need FFmpeg). Tests marked `gpu` (from PR 2) are skipped unless you
-ask for them with `python -m pytest -m gpu`.
+minute; the audio tests need FFmpeg). Tests marked `gpu` are skipped unless you ask for them.
+After downloading the models (step 10), run the GPU tests too:
 
-## Step 10. Try the loop extender
+```powershell
+python -m pytest -m gpu
+```
+
+They load each model, make two 5 s clips, and check GPU memory stays under 5.5 GB
+and returns to normal after unloading (about 3–5 minutes).
+
+## Step 10. Download the AI models (one time, ~10.7 GB)
+
+```powershell
+python -m vani.tools.download_models
+```
+
+Then try one:
+
+```powershell
+python -m vani.engines.audioldm2_engine "gentle rain on leaves" --seconds 10
+```
+
+Details, sizes, licences and tips: [MODELS.md](MODELS.md).
+
+## Step 11. Try the loop extender
 
 ```powershell
 python -m vani.tools.make_test_audio
@@ -198,7 +238,7 @@ python -m vani.audio.loop_extender soundscapes\test_rain.wav --minutes 2 --cover
 
 Expected last line: `Done: ...\outputs\test_rain_2min.mp3  (120.0 s)`.
 
-## Step 11. Build the .exe (optional)
+## Step 12. Build the .exe (optional)
 
 See [BUILD.md](BUILD.md).
 

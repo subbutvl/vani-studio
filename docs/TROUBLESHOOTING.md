@@ -7,6 +7,17 @@ This page grows with every PR.
 
 ## Setup problems
 
+### "this Python ... does not have the app's packages" (or `No module named 'soundfile'`)
+
+The project's environment is not turned on, so Windows used another Python.
+Run, in the project folder:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Your prompt should start with `(.venv)`. Do this in every new PowerShell window.
+
 ### "running scripts is disabled on this system"
 
 PowerShell blocks the venv activation script. Run once:
@@ -98,7 +109,11 @@ the default place. Vani Studio never reads from there; it only uses
 
   Only do this if no other app on your PC still needs those files.
 
-PR 2 adds an automatic "move it for me" option to the self-test.
+Or let the app move them for you:
+
+```powershell
+python -m vani.audio.storage --adopt-default-cache
+```
 
 ### `[WARN] Fonts  N of 16 found`
 
@@ -106,9 +121,58 @@ A font file the app uses is missing from `assets\fonts\`. Run `git pull`
 (they are in Git), or see `assets\fonts\README.md`. Extra font families you
 add yourself are fine: Git ignores them.
 
-### `[WARN] CUDA  PyTorch not installed yet`
+### `[WARN] CUDA  PyTorch not installed`
 
-Expected until PR 2, which installs PyTorch with CUDA.
+Install it (SETUP step 5, item 4):
+
+```powershell
+python -m pip install torch --index-url https://download.pytorch.org/whl/cu128
+```
+
+### PyTorch says CUDA is not available
+
+`torch.cuda.is_available()` is `False`, or the version ends in `+cpu`:
+
+1. Check the driver: `nvidia-smi` must show your GPU and `CUDA Version` 12.8 or higher.
+   If not, update the NVIDIA driver (SETUP step 1).
+2. You may have the CPU build. Reinstall the CUDA build:
+
+   ```powershell
+   python -m pip uninstall -y torch
+   ```
+
+   ```powershell
+   python -m pip install torch --index-url https://download.pytorch.org/whl/cu128
+   ```
+
+### Model download keeps stopping ("connection was forcibly closed")
+
+Some networks drop long downloads. The command retries up to eight times by itself
+and keeps every finished file, so just run it again until it says `Done.`
+Each run continues where the last one stopped.
+
+### "Model not found" or "offline" error when generating
+
+The model has not been downloaded, or the download did not finish. Run
+`python -m vani.tools.download_models --list`, then
+`python -m vani.tools.download_models` for any model that says
+`not downloaded`. (With `"offline": true` the app never downloads by itself.)
+
+### "Not enough free GPU memory to load this model"
+
+Another program is using the GPU (a game, a browser with video, another AI
+app). Close it and try again. `nvidia-smi` shows what is using GPU memory.
+
+### "The GPU ran out of memory"
+
+Use fewer variations (1 instead of 3) or a shorter clip, then try again. The
+model is unloaded after the error, so you do not need to restart.
+
+### Generation is slow
+
+A 20 s AudioLDM 2 clip at 100 steps takes about a minute on an RTX 4050 Laptop.
+Plug the laptop in: on battery, Windows slows the GPU down a lot. Use fewer
+`--steps` (for example 50) for quick drafts.
 
 ## The .exe
 

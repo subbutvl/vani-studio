@@ -1,0 +1,173 @@
+# AI models: what they are, how to get them, where they live
+
+Vani Studio uses three free AI models in Phase 1. They are downloaded **once**
+into the project's `models\` folder, and after that the app never uses the
+internet.
+
+## The models
+
+| Engine id | What it is good at | Download size | GPU memory (measured) | Time for a 20 s clip | Licence |
+| --- | --- | --- | --- | --- | --- |
+| `audioldm2-base` | Ambience and sound effects: rain, streams, wind, birds, fire | ~4.2 GB | 2.8 GB peak | ~9 s (16 s for 2 variations) | CC-BY-NC-SA 4.0 |
+| `audioldm2-music` | Soft instrumental textures and music beds | ~4.2 GB | 2.6 GB peak | ~9 s | CC-BY-NC-SA 4.0 |
+| `musicgen-small` | Melodic music: tanpura drones, flute, pads | ~2.3 GB | 1.9 GB peak | ~10 s (17 s for 2 variations) | CC-BY-NC 4.0 |
+
+GPU memory and times were measured on the target laptop (RTX 4050 Laptop,
+6 GB, plugged in) at the default settings (AudioLDM 2: 100 steps). "Peak" is the
+memory the model itself used; `nvidia-smi` shows about 1–2 GB more, because
+Windows and CUDA keep some for themselves. After unloading, GPU memory went
+back to the same 1.09 GB it started at. Only one model is in GPU memory at a time, so the app never needs more
+than the largest one. The app refuses to load a model that would go over the
+`vram_limit_gb` setting (5.5 GB by default).
+
+**Clip length.** Every engine makes clips of 5–30 seconds (MusicGen cannot go
+past 30 s). For long tracks, generate 1–3 good clips and let the loop extender
+turn them into 10–120 minutes.
+
+**Licences.** All three are **non-commercial**: fine for personal use and
+sharing for free, not for selling or monetised channels. (NC = non-commercial,
+SA = share-alike: anything you publish from AudioLDM 2 must use the same
+licence.)
+
+## Step 1. Download the models (one time, ~10.7 GB)
+
+With the venv turned on (`.\.venv\Scripts\Activate.ps1`):
+
+```powershell
+python -m vani.tools.download_models
+```
+
+Expected output, roughly:
+
+```text
+[get ] audioldm2-base: cvssp/audioldm2 (~4.2 GB, licence CC-BY-NC-SA 4.0)
+       -> ...\models\hf\hub\models--cvssp--audioldm2\snapshots\...
+[get ] audioldm2-music: ...
+[get ] musicgen-small: ...
+All models present: set "offline": true in config.json (no more network use).
+Done.
+```
+
+- It takes 5–30 minutes depending on your internet.
+- If the connection drops, the command retries by itself. If it still stops,
+  run it again: finished files are kept, and it carries on where it stopped.
+- Running it again later downloads nothing (`[skip]` for each model).
+- Only one model? Name it: `python -m vani.tools.download_models musicgen-small`.
+
+Check what you have:
+
+```powershell
+python -m vani.tools.download_models --list
+```
+
+## Step 2. Try each model
+
+```powershell
+python -m vani.engines.audioldm2_engine "gentle rain on leaves" --seconds 10 --variations 2
+```
+
+```powershell
+python -m vani.engines.musicgen_engine "soft tanpura drone" --seconds 10 --variations 2
+```
+
+```powershell
+python -m vani.engines.audioldm2_engine "calm bamboo flute" --engine audioldm2-music --seconds 10
+```
+
+Each prints the load time, the generation time, the **peak GPU memory**, and
+the GPU memory after unloading. The clips are saved in `soundscapes\` (44.1 kHz
+stereo WAV), named with the engine and the seed so you can make the same clip
+again with `--seed`.
+
+The same works from the built app:
+
+```powershell
+.\dist\VaniStudio\VaniStudio.exe --generate "gentle rain on leaves" --seconds 10
+```
+
+Then make a long track from a clip you like:
+
+```powershell
+python -m vani.audio.loop_extender soundscapes\<your clip>.wav --minutes 60 --cover soundscapes\test_cover.png --title "Rain"
+```
+
+### Tips for prompts
+
+- Describe the sound, not the feeling: "steady rain on a tin roof, distant
+  thunder" works better than "relaxing".
+- AudioLDM 2 options: `--steps 200` for higher quality (twice as slow).
+- MusicGen likes instruments and style: "slow ambient pad with tanpura drone,
+  no drums".
+
+## Where the models live
+
+```text
+models\
+  hf\
+    hub\
+      models--cvssp--audioldm2\         <- audioldm2-base
+      models--cvssp--audioldm2-music\   <- audioldm2-music
+      models--facebook--musicgen-small\ <- musicgen-small
+    vani_downloads.json                 <- which downloads finished
+  torch\                                <- PyTorch's own cache (usually empty)
+  custom\                               <- your own models
+```
+
+Nothing is stored anywhere else. The app points `HF_HOME` and `TORCH_HOME` at
+these folders before any AI library loads, and passes the folder explicitly to
+every model load. `models\` is not in Git.
+
+## See sizes, delete a model
+
+```powershell
+python -m vani.audio.storage --report
+```
+
+```powershell
+python -m vani.audio.storage --delete cvssp/audioldm2-music
+```
+
+Deleting frees the disk space; download it again any time with
+`download_models`. (Downloading again needs the internet, so the download
+command switches offline mode off just for itself.)
+
+## Already have models in `C:\Users\<you>\.cache\huggingface`?
+
+If the self-test reports a duplicate cache holding models, move them into
+`models\` (nothing is downloaded twice):
+
+```powershell
+python -m vani.audio.storage --adopt-default-cache
+```
+
+## Add your own model (BYOM)
+
+1. Put the model folder in `models\custom\`, for example
+   `models\custom\my-audioldm2-finetune\` (a diffusers-format AudioLDM 2 or a
+   transformers-format MusicGen folder).
+2. Copy `models\models_registry.example.json` to `models\models_registry.json`
+   and edit the entry:
+
+   ```json
+   {
+     "engines": [
+       {
+         "id": "my-rain-model",
+         "class": "vani.engines.audioldm2_engine:AudioLDM2Engine",
+         "local_path": "custom/my-audioldm2-finetune",
+         "domain": "soundscape",
+         "display_name": "My rain model"
+       }
+     ]
+   }
+   ```
+
+3. Check it is listed: `python -m vani.core.model_manager --list`.
+4. Use it: `python -m vani.engines.audioldm2_engine "rain" --engine my-rain-model`.
+
+## Offline mode
+
+After a complete download the command sets `"offline": true` in `config.json`.
+From then on the app sets `HF_HUB_OFFLINE=1` and loads models only from disk,
+so it works with Wi-Fi off. To download more models later, just run
+`download_models` again.

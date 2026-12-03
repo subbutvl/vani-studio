@@ -13,13 +13,13 @@ inside).
 | Stage | What it adds | Status |
 | --- | --- | --- |
 | PR 0 – Scaffolding | Folder layout, settings file, self-test, docs, first `.exe` | Done |
-| PR 1 – Headless core | Settings, logging, loop extender, MP3 cover art, MP4 export, cache report | **This version** |
-| PR 2 – AI engines | AudioLDM 2 and MusicGen-Small, model download, `docs/MODELS.md` | Planned |
+| PR 1 – Headless core | Settings, logging, loop extender, MP3 cover art, MP4 export, cache report | Done |
+| PR 2 – AI engines | AudioLDM 2 and MusicGen-Small, model download, `docs/MODELS.md` | **This version** |
 | PR 3 – App window | Dark Olive Garden UI, user guide, full `.exe` | Planned |
 
-Right now the app works from the command line: it can check your setup and turn
-any short clip into a seamless long track with cover art. AI generation (PR 2)
-and the app window (PR 3) come next.
+Right now the app works from the command line: it can generate soundscape clips
+with AI on your GPU, and turn any clip into a seamless long track with cover
+art. The app window (PR 3) comes next.
 
 ## Quick start (about 5 minutes once Python is installed)
 
@@ -81,6 +81,18 @@ Open **PowerShell** and run these lines one at a time.
    and you should see the cover. Use `--minutes 60` for an hour-long track
    (it takes about a minute).
 
+8. Make AI clips: download the models once (~10.7 GB), then generate:
+
+   ```powershell
+   python -m vani.tools.download_models
+   ```
+
+   ```powershell
+   python -m vani.engines.audioldm2_engine "gentle rain on leaves" --seconds 20
+   ```
+
+   See [docs/MODELS.md](docs/MODELS.md) for all three engines and prompt tips.
+
 New to all this? Start with [docs/SETUP.md](docs/SETUP.md), which explains each
 step and what to install first.
 
@@ -92,7 +104,7 @@ step and what to install first.
 | [docs/FOLDERS.md](docs/FOLDERS.md) | Know what each folder is for and what is stored in Git |
 | [docs/BUILD.md](docs/BUILD.md) | Build `VaniStudio.exe` |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Fix an error |
-| docs/MODELS.md | Download and manage AI models (arrives in PR 2) |
+| [docs/MODELS.md](docs/MODELS.md) | Download and manage AI models, and make AI clips |
 | docs/USER_GUIDE.md | Make a soundscape and a 60-minute loop (arrives in PR 3) |
 | [SPEC.md](SPEC.md) | Developers: the frozen contract of every module |
 

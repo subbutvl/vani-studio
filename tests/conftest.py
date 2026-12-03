@@ -14,3 +14,13 @@ def fake_exe(tmp_path, monkeypatch) -> Path:
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", str(exe_dir / "VaniStudio.exe"))
     return exe_dir
+
+
+def pytest_collection_modifyitems(config, items):
+    """GPU tests run only when asked for (python -m pytest -m gpu)."""
+    if "gpu" in (config.getoption("-m") or ""):
+        return
+    skip = pytest.mark.skip(reason="GPU test: run with  python -m pytest -m gpu")
+    for item in items:
+        if "gpu" in item.keywords:
+            item.add_marker(skip)

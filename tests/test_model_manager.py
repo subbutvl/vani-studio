@@ -77,11 +77,15 @@ def test_request_validation(fakes):
         eng.synthesize(GenerationRequest("  ", 10), no_progress, CancelToken())
 
 
-def test_builtins_listed_and_not_yet_available():
+def test_builtins_listed_and_unknown_rejected():
     ids = {s.id for s in registry.list_specs()}
     assert {"audioldm2-base", "audioldm2-music", "musicgen-small"} <= ids
-    with pytest.raises(registry.EngineNotAvailable):
-        registry.create_engine("musicgen-small")  # arrives in PR 2
+    registry.register(EngineSpec("broken", "vani.engines.nope:Missing"))
+    try:
+        with pytest.raises(registry.EngineNotAvailable):
+            registry.create_engine("broken")
+    finally:
+        registry.unregister("broken")
     with pytest.raises(registry.EngineNotAvailable):
         registry.create_engine("does-not-exist")
 

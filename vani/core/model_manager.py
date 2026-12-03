@@ -86,7 +86,8 @@ class ModelManager:
                 raise InsufficientVramError(
                     f"{meta.display_name} needs about {meta.est_vram_gb:.1f} GB, above the "
                     f"{self.vram_limit_gb:.1f} GB limit in Settings.")
-            status = read_vram()
+            # Loading always happens in a worker, so importing torch here is fine (not in the UI thread).
+            status = read_vram(import_torch=device != "cpu")
             if status.available and meta.est_vram_gb > status.free_gb:
                 raise InsufficientVramError(
                     f"{meta.display_name} needs about {meta.est_vram_gb:.1f} GB but only "
@@ -98,8 +99,8 @@ class ModelManager:
             self._engine = engine
             self.current_engine_id = engine_id
             torch = _torch()
-            if torch is not None and torch.cuda.is_available():
-                torch.cuda.reset_peak_memory_stats(0)
+            if device.startswith("cuda") and torch is not None and torch.cuda.is_available():
+                torch.cuda.reset_peak_memory_stats()
             return engine
 
     def release_all(self) -> None:
