@@ -55,7 +55,10 @@ Both share the `_internal\` folder, so the second one costs no extra disk.
 ```
 
 `--smoke` opens the window, waits 3 seconds, closes it and prints how much RAM
-it used (the target is under 120 MB, and PyTorch must not be loaded yet).
+it used (the target is under 120 MB, and PyTorch must not be loaded yet). The
+number judged is the memory only Vani Studio uses, which is what Task Manager
+shows; the "working set" in brackets also counts Windows and Qt files shared
+with other programs, and changes by about 10 MB from one start to the next.
 
 ## What the build does
 
