@@ -19,7 +19,7 @@ OK, WARN, FAIL = "OK  ", "WARN", "FAIL"
 
 def _cuda_report() -> tuple[str, str]:
     if importlib.util.find_spec("torch") is None:
-        return WARN, "PyTorch not installed yet (it arrives with the AI engines in PR 2)"
+        return WARN, "PyTorch not installed (needed for AI clips; see docs/SETUP.md step 5)"
     try:
         import torch  # noqa: PLC0415  (imported only here, never at app start)
     except Exception as exc:  # pragma: no cover - depends on the machine
@@ -79,8 +79,13 @@ def run(out: Callable[[str], None] = print) -> int:
 
     dup = paths.default_hf_cache()
     if dup.exists() and dup.resolve() != paths.hf_home().resolve():
-        line(WARN, "Duplicate cache",
-             f"{dup} exists. Models there are not used; see docs/TROUBLESHOOTING.md to move them.")
+        models_there = list((dup / "hub").glob("models--*")) if (dup / "hub").is_dir() else []
+        if models_there:
+            line(WARN, "Duplicate cache",
+                 f"{dup} holds {len(models_there)} model(s) the app does not use. Move them into the "
+                 "models folder with:  python -m vani.audio.storage --adopt-default-cache")
+        else:
+            line(OK, "Duplicate cache", f"none ({dup} exists but holds no models)")
     else:
         line(OK, "Duplicate cache", "none found")
 

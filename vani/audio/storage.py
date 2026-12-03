@@ -119,6 +119,25 @@ def human(n: float) -> str:
     return f"{n:.1f} TB"
 
 
+def adopt_default_cache() -> list[str]:
+    """Move models from the default Hugging Face cache (~/.cache/huggingface/hub)
+    into models/hf/hub, so they are not downloaded twice. Models already present
+    in models/hf are left where they are. Returns the moved repo ids."""
+    src_hub = paths.default_hf_cache() / "hub"
+    dst_hub = hf_hub_dir()
+    if not src_hub.is_dir() or src_hub.resolve() == dst_hub.resolve():
+        return []
+    dst_hub.mkdir(parents=True, exist_ok=True)
+    moved = []
+    for d in sorted(src_hub.glob("models--*")):
+        target = dst_hub / d.name
+        if target.exists():
+            continue
+        shutil.move(str(d), str(target))
+        moved.append(d.name[len("models--"):].replace("--", "/"))
+    return moved
+
+
 def report() -> str:
     lines = [f"Models folder: {paths.models_dir()}"]
     entries = scan_models()
@@ -136,7 +155,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m vani.audio.storage")
     parser.add_argument("--report", action="store_true", help="print model and temp sizes")
     parser.add_argument("--delete", metavar="REPO_ID", help="delete one model, e.g. cvssp/audioldm2")
+    parser.add_argument("--adopt-default-cache", action="store_true",
+                        help=r"move models from %%USERPROFILE%%\.cache\huggingface into models\hf")
     args = parser.parse_args(argv)
+    if args.adopt_default_cache:
+        moved = adopt_default_cache()
+        print("Moved: " + ", ".join(moved) if moved else "Nothing to move.")
     if args.delete:
         print(f"Freed {human(delete_model(args.delete))}")
     print(report())

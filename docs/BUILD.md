@@ -22,14 +22,19 @@
    .\scripts\build_exe.ps1
    ```
 
-   It takes about a minute today (several minutes once PyTorch is added in
-   PR 2). The last lines are the `.exe`'s own self-test and end with
+   It takes about 5 minutes (PyTorch is large). The last lines are the `.exe`'s own self-test and end with
    `Self-test passed.`
 
 3. Run it yourself any time:
 
    ```powershell
    .\dist\VaniStudio\VaniStudio.exe --selftest
+   ```
+
+   and make an AI clip with the built app (models must be downloaded first):
+
+   ```powershell
+   .\dist\VaniStudio\VaniStudio.exe --generate "gentle rain on leaves" --seconds 10
    ```
 
 ## What the build does
@@ -39,7 +44,9 @@
    (Not onefile: a single-file `.exe` unpacks itself to `%TEMP%` on every
    start, which is slow and breaks the "folders beside the exe" rule.)
 2. Writes `dist\VaniStudio\config.json` so `models_dir` points at the repo's
-   `models\` folder. The `.exe` and the source share one copy of the models.
+   `models\` folder (the `.exe` and the source share one copy of the models),
+   and copies `"offline": true` from your own `config.json` once the models
+   are downloaded.
 3. Creates `bin\`, `soundscapes\`, `outputs\`, `temp\`, `logs\` beside the
    `.exe`, copies `bin\ffmpeg.exe` and `bin\ffprobe.exe`, and copies the 16 app
    fonts (with licences) into `assets\fonts\`. Rebuild after changing FFmpeg.
@@ -49,9 +56,9 @@
 
 | Stage | Inside `dist\VaniStudio\` | Size |
 | --- | --- | --- |
-| PR 0–1 (now) | Python runtime, app code, fonts, and FFmpeg (about 220 MB of it) | ~240 MB |
-| PR 2 onward | + PyTorch with CUDA libraries, diffusers, transformers | ~3 GB |
-| PR 3 onward | + PySide6 window libraries and fonts | ~3 GB |
+| PR 0–1 | Python runtime, app code, fonts, and FFmpeg (about 220 MB of it) | ~240 MB |
+| PR 2 (now) | + PyTorch with CUDA libraries, diffusers, transformers | ~4.6 GB |
+| PR 3 onward | + PySide6 window libraries | ~4.7 GB |
 
 **Models are never inside the `.exe` folder.** They stay in `models\`.
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vani-studio"
-version = "0.0.1"
+version = "0.2.0"
 description = "Offline Windows desktop studio for AI soundscapes, mantra recitation and audiobooks."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -19,14 +19,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Installed in PR 2 (AI engines). torch itself comes from the CUDA wheel index, see docs/SETUP.md.
+# AI engines. torch itself must come from the CUDA wheel index, see docs/SETUP.md step 5.
 gpu = [
-    "torch>=2.5",
-    "diffusers>=0.31",
-    "transformers>=4.46",
-    "accelerate>=1.0",
+    # Tested together on 3 Dec 2026 (RTX 4050 Laptop). Upper bounds guard against API breaks.
+    "torch>=2.11,<3",           # CUDA build: install it first from https://download.pytorch.org/whl/cu128
+    "diffusers>=0.43,<0.50",
+    "transformers>=5.25,<6",
+    "accelerate>=1.16,<2",
     "scipy>=1.14",
-    "huggingface_hub>=0.26",
+    "huggingface_hub>=2.5,<3",
 ]
 dev = [
     "pytest>=8.3",

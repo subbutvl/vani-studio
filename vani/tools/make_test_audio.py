@@ -28,12 +28,14 @@ def pink_noise(n: int, rng: np.random.Generator) -> np.ndarray:
     return noise / np.max(np.abs(noise))
 
 
-def make_clip(dst: Path, seconds: float = 20.0, seed: int = 7) -> Path:
+def make_clip(dst: Path, seconds: float = 20.0, seed: int = 7, tone: bool = True) -> Path:
     rng = np.random.default_rng(seed)
     n = int(seconds * SR)
     t = np.arange(n) / SR
     left, right = pink_noise(n, rng), pink_noise(n, rng)
-    tone = 0.08 * np.sin(2 * np.pi * 220 * t)  # a soft drone under the "rain"
+    # A soft, steady 220 Hz drone under the noise makes any click or dip at a loop seam
+    # easy to hear. tone=False (--no-tone) leaves pure noise.
+    tone = 0.08 * np.sin(2 * np.pi * 220 * t) if tone else 0.0
     audio = np.stack([0.4 * left + tone, 0.4 * right + tone], axis=1).astype(np.float32)
     dst.parent.mkdir(parents=True, exist_ok=True)
     sf.write(dst, audio, SR, subtype="PCM_16")
@@ -59,9 +61,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m vani.tools.make_test_audio")
     parser.add_argument("--seconds", type=float, default=20.0)
     parser.add_argument("--folder", type=Path, default=None)
+    parser.add_argument("--no-tone", action="store_true", help="noise only, without the 220 Hz test tone")
     args = parser.parse_args(argv)
     folder = args.folder or paths.runtime_dir("soundscapes")
-    print(f"Clip:  {make_clip(folder / 'test_rain.wav', args.seconds)}")
+    print(f"Clip:  {make_clip(folder / 'test_rain.wav', args.seconds, tone=not args.no_tone)}")
     print(f"Cover: {make_cover(folder / 'test_cover.png')}")
     return 0
 

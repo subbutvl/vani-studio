@@ -192,12 +192,46 @@ def export_still_mp4(audio, cover, dst, progress, cancel) -> Path
 Helper for testing without AI: `python -m vani.tools.make_test_audio`
 (writes `soundscapes/test_rain.wav` and `soundscapes/test_cover.png`).
 
-## 1.6 AudioLDM 2 + MusicGen engines — Stub (PR 2)
+## 1.6 AudioLDM 2 + MusicGen engines — Frozen (PR 2)
 
-Files: `vani/engines/audioldm2_engine.py`, `vani/engines/musicgen_engine.py`.
-Ids `audioldm2-base` (cvssp/audioldm2), `audioldm2-music` (cvssp/audioldm2-music),
-`musicgen-small` (facebook/musicgen-small). `max_seconds = 30`, default 20 s.
-Output 44.1 kHz stereo WAVs in `temp/<job_id>/`. GPU tests use `@pytest.mark.gpu`.
+Files: `vani/engines/audioldm2_engine.py`, `vani/engines/musicgen_engine.py`,
+`vani/engines/_hf_common.py`. Deps: the `[gpu]` extra (torch CUDA wheel,
+diffusers, transformers, accelerate, scipy, huggingface_hub).
+
+| Id | Class | Source | Native | est_vram_gb | Measured peak (RTX 4050, 2 x 20 s) |
+| --- | --- | --- | --- | --- | --- |
+| `audioldm2-base` | `AudioLDM2Engine` | cvssp/audioldm2 | 16 kHz mono | 3.5 | 2.8 GB, 16 s |
+| `audioldm2-music` | `AudioLDM2Engine` | cvssp/audioldm2-music | 16 kHz mono | 3.5 | 2.6 GB (1 clip), 9 s |
+| `musicgen-small` | `MusicGenEngine` | facebook/musicgen-small | 32 kHz mono | 2.5 | 1.9 GB, 17 s |
+
+```python
+class AudioLDM2Engine(BaseEngine) / MusicGenEngine(BaseEngine):
+    def load(self, device="cuda", dtype="float16")   # FP16 on CUDA, FP32 on CPU; safetensors only
+    def synthesize(self, req, progress, cancel, job_id=None) -> GenerationResult
+        # writes temp/<job_id>/<prompt>_v<N>.wav, 44.1 kHz stereo PCM16, peak <= 0.98
+        # meta: engine, prompt, seed, steps|tokens, seconds_taken, peak_vram_gb, job_id
+    def unload(self)                                 # drop refs, gc, empty_cache, ipc_collect
+def generate_cli(engine_id, prompt, seconds=10, variations=1, seed=None, steps=None) -> int
+    # used by the module CLIs and VaniStudio.exe --generate; copies clips to soundscapes/
+
+# _hf_common.py
+def prepare_hf() -> dict   # apply_cache_env(offline from config) + {"cache_dir": models/hf/hub, "local_files_only": offline}
+def model_source(spec) -> str   # BYOM local_path under models/, else the HF repo id
+def to_44k_stereo(audio, sr) -> ndarray; def write_wavs(clips, sr, job_id, stem) -> list[Path]
+```
+
+- `max_seconds = 30`, default 20 s; 1–3 variations. AudioLDM 2: 100 steps by
+  default (`steps=200` = high quality), guidance 3.5, negative prompt
+  "Low quality.", variations via `num_waveforms_per_prompt`. MusicGen:
+  `max_new_tokens = seconds * 50`, guidance 3, sampling on, variations batched.
+- Pause/cancel: AudioLDM 2 checks `cancel.check()` in the per-step callback;
+  MusicGen in a `StoppingCriteria` called once per token.
+- Compatibility: diffusers 0.43's AudioLDM2Pipeline calls
+  `GPT2Model._update_model_kwargs_for_generation`, which transformers 5 moved
+  to `GenerationMixin`; `_patch_language_model()` binds it onto the instance.
+- Tests: `tests/test_engines.py` (CPU always; `@pytest.mark.gpu`, run with
+  `pytest -m gpu`: 2 x 5 s clips per engine, peak < 5.5 GB, VRAM back to
+  baseline within ~150 MB, cancel raises JobCancelled).
 
 ## 1.7 Storage & cache manager — Frozen (PR 1); model download in PR 2
 
@@ -214,8 +248,13 @@ def report() -> str
 # CLI: python -m vani.audio.storage --report | --delete REPO_ID
 ```
 
-`python -m vani.tools.download_models` (PR 2) fills only `models/hf` and skips
-models already present.
+`python -m vani.tools.download_models [ids] [--list]` (PR 2) fills only
+`models/hf/hub`, fetches `.safetensors` only (the repos also carry `.bin`
+duplicates), downloads file by file with 10 retries each (HF Xet disabled, it
+dropped connections on the target network), records finished models in
+`models/hf/vani_downloads.json`, and sets `"offline": true` once all three are
+present. `storage.adopt_default_cache()` / `--adopt-default-cache` moves models
+from `~/.cache/huggingface/hub` into `models/hf/hub`.
 
 ## 1.8 Dark shell + main window — PR 0 (tokens), PR 3
 

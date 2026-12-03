@@ -31,7 +31,11 @@ $Dist = Join-Path $Repo 'dist\VaniStudio'
 
 Write-Host "==> Writing config.json (models_dir -> repo models folder)" -ForegroundColor Cyan
 $ModelsDir = Join-Path $Repo 'models'
-$Config = @{ models_dir = $ModelsDir } | ConvertTo-Json
+# Carry over offline mode once the models are downloaded, so the exe never touches the network.
+$Offline = $false
+$RepoConfig = Join-Path $Repo 'config.json'
+if (Test-Path $RepoConfig) { $Offline = [bool]((Get-Content $RepoConfig -Raw | ConvertFrom-Json).offline) }
+$Config = @{ models_dir = $ModelsDir; offline = $Offline } | ConvertTo-Json
 [System.IO.File]::WriteAllText((Join-Path $Dist 'config.json'), $Config, (New-Object System.Text.UTF8Encoding $false))
 
 Write-Host "==> Creating runtime folders" -ForegroundColor Cyan
