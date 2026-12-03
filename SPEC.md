@@ -642,6 +642,6 @@ scan_chapter(book, ch) -> list[TextWarning]                      # with the chap
 scan_cli(folder, chapter=None, do_clean=False)                   # --scan BOOK_FOLDER [--chapter N] [--clean]
 ```
 
-`--scan` prints `file.txt:line:col  Kind: «text»  -> fix`, at most 50 per chapter, and a total.
+`--scan` prints `file.txt:line:col  Kind: 'text'  -> fix`, at most 50 per chapter, and a total.
 A folder name alone is looked up in `books\`. `Book.save` drops a page from `needs_ocr` when its
 `[Page N needs OCR]` mark is gone from the text.

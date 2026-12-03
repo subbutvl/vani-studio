@@ -79,7 +79,7 @@ def scan_cli(folder: str | Path, chapter: str | None = None, do_clean: bool = Fa
             line, col = sc.line_col(text, w.start)
             shown = w.text if len(w.text) <= 60 else w.text[:57] + "..."
             fix = f"  -> {w.fix[:60]}" if w.fix else ""
-            out(f"    {c.file}.txt:{line}:{col}  {sc.LABELS[w.kind]}: «{shown}»{fix}")
+            out(f"    {c.file}.txt:{line}:{col}  {sc.LABELS[w.kind]}: '{shown}'{fix}")
         if len(ws) > limit:
             out(f"    ... and {len(ws) - limit} more")
     if total:

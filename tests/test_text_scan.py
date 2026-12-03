@@ -29,6 +29,8 @@ def test_all_kinds_found():
     ta = scan(f"அவன் Google நிறுவனத்தில் பணி செய்தான்.\n\n{BAMINI}", "ta")
     assert [(w.kind, w.text) for w in ta] == [("mixed_script", "Google"), ("legacy_tamil", BAMINI)]
     assert ta[1].fix == BAMINI_UNICODE
+    pages = "\n\n".join(f"[Page {n} needs OCR]" for n in range(2, 6))
+    assert {w.kind for w in scan(f"தமிழ் உரை.\n\n{pages}", "ta")} == {"no_text"}
     assert [w.kind for w in scan("He met राम there.", "en")] == ["mixed_script"]
 
 
