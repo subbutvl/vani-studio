@@ -1,0 +1,16 @@
+"""Shared fixtures: run every test against a throwaway app folder, never the real one."""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+
+@pytest.fixture
+def fake_exe(tmp_path, monkeypatch) -> Path:
+    """Pretend we are VaniStudio.exe living in tmp_path/VaniStudio/."""
+    exe_dir = tmp_path / "VaniStudio"
+    exe_dir.mkdir()
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(exe_dir / "VaniStudio.exe"))
+    return exe_dir

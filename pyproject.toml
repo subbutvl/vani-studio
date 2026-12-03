@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vani-studio"
+version = "0.0.1"
+description = "Offline Windows desktop studio for AI soundscapes, mantra recitation and audiobooks."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+# Core runtime packages (small). The GPU stack lives in the [gpu] extra.
+dependencies = [
+    "PySide6>=6.8,<7",
+    "numpy>=2.0,<3",
+    "soundfile>=0.12",
+    "mutagen>=1.47",
+    "Pillow>=10.4",
+    "psutil>=6.0",
+]
+
+[project.optional-dependencies]
+# Installed in PR 2 (AI engines). torch itself comes from the CUDA wheel index, see docs/SETUP.md.
+gpu = [
+    "torch>=2.5",
+    "diffusers>=0.31",
+    "transformers>=4.46",
+    "accelerate>=1.0",
+    "scipy>=1.14",
+    "huggingface_hub>=0.26",
+]
+dev = [
+    "pytest>=8.3",
+    "pytest-qt>=4.4",
+    "pyinstaller>=6.11,<7",
+]
+
+[project.scripts]
+vani-studio = "vani.app:main"
+
+[tool.setuptools.packages.find]
+include = ["vani*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: needs an NVIDIA GPU and the [gpu] extra (run with: pytest -m gpu)",
+]
+addopts = "-ra"
