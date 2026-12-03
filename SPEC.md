@@ -560,3 +560,88 @@ extract_cli(source, pages, chapters, lang, title)   # --extract BOOK [--pages 12
 ```
 
 Statuses: extracted -> cleaned -> review -> ready. The source file is never copied.
+
+## 4.3 Numbers to words — Frozen (P4-2)
+
+```python
+# vani/text/numbers.py   num2words (LGPL, English) + indic-numtowords (MIT, AI4Bharat: ta, hi, sa)
+LANGS = ("en", "ta", "hi", "sa"); DIGITS   # ASCII, Devanagari and Tamil digits
+to_words(token, lang, suffix="") -> str | None   # "2,345" -> "two thousand three hundred and forty-five"
+                                                 # 1,00,000 -> ஒரு லட்சம் / एक लाख; 3.5 -> three point five
+                                                 # en 1100-2099 as a year; 21st, 10ஆம் as ordinals
+find_numbers(text, lang) -> list[NumberMatch(start, end, text, words | None)]
+expand(text, lang) -> (text, [(start, end, before, after)])
+```
+
+`words` is None (left for the scanner) for ranges (1990-95), references (1.2.3, 1.E.8), times
+(10:30), fractions, leading zeros (007), more than 12 digits, and numbers glued to letters (4G).
+
+## 4.4 Old Tamil fonts — Frozen (P4-2)
+
+```python
+# vani/text/legacy_tamil.py   open-tamil (MIT) converters
+candidates(text) -> bool        # no Tamil letters, and >= 25% words with signs inside or >= 30% accented Latin
+convert(text) -> (text, name)   # every encoding tried (Bamini, TSCII, TAB, TAM, Anjal...); the most
+                                #   plausible Tamil wins; ValueError under 0.8
+looks_legacy(text) -> float
+```
+
+## 4.5 Auto-cleaner — Frozen (P4-2)
+
+```python
+# vani/text/clean.py
+CleanOptions(unwrap=True, numbers=True, symbols=True, spaces=True)
+clean(text, lang, opts) -> CleanResult(text, changes: [Change(start, end, before, after, rule)])
+                                # positions in the cleaned text; .count(rule), .summary()
+```
+
+Order: NFC, invisible characters, unwrap (a single line break after a line of 60+ characters
+that does not end a sentence, before a line of 20+; `chil-`/`dren` joined), scene breaks
+(`* * *`) and bullets removed, ₹/Rs/INR amounts, %, °, & in words, numbers, spaces. Running
+headers and page numbers were already removed by the extractor (4.1). `[Page N needs OCR]`
+marks, web and e-mail addresses are never changed.
+
+## 4.6 Warning scanner — Frozen (P4-2)
+
+```python
+# vani/text/scan.py
+MAX_SENTENCE = 250
+KINDS = ("number", "roman", "mixed_script", "legacy_tamil", "long_sentence", "symbol", "no_text")
+scan(text, lang, kept=()) -> list[TextWarning(kind, start, end, text, message, fix, key)]   # by position
+TextWarning.key = "kind:<sha1 of its sentence, 10>:text"; .keep_all_key = "kind:*:text"
+sentences(text); line_col(text, pos); counts(warnings); roman_value("XIV"); Spans
+```
+
+number: any token with a digit (fix = words when it can be read safely). roman: two or more
+capitals that form a numeral, or one after Chapter/Part/Book... or a ruler's name (Henry VIII ->
+"the eighth"); I'm, MIX, CD... are not. mixed_script: letters of another script (Latin in a Tamil
+book, Devanagari in an English one). legacy_tamil (Tamil books): a paragraph that converts from an
+old font (fix = the Unicode text). long_sentence: over 250 characters (Mr./Mrs./initials do not end
+a sentence; a line break does). symbol: web and e-mail addresses, signs that are not ordinary
+punctuation. no_text: `[Page N needs OCR]`. A kept key hides the warning.
+
+## 4.7 AI cleanup round trip — Frozen (P4-2)
+
+```python
+# vani/text/ai_prompt.py   the app never calls an AI: the user copies and pastes
+cleanup_prompt(text, warnings, lang) -> (prompt, Ticket(passages, lang))
+                                # each flagged sentence (paragraph for old fonts) as [[n]]...[[/n]]
+apply_answer(text, ticket, answer) -> (text, Applied(replaced, unchanged, skipped))
+                                # AnswerError: no markers, a passage missing or empty (nothing replaced)
+                                # a passage edited since the copy is skipped; one that moved is found
+parse_answer(answer); apply_replacements(text, [(start, end, new)])
+```
+
+## 4.8 Chapter review — Frozen (P4-2)
+
+```python
+# vani/books/review.py
+clean_chapter(book, ch, opts=None, force=False) -> CleanResult   # raw -> clean -> save(status="cleaned")
+                                # ChapterEdited for a chapter in review/ready unless force
+scan_chapter(book, ch) -> list[TextWarning]                      # with the chapter's kept keys
+scan_cli(folder, chapter=None, do_clean=False)                   # --scan BOOK_FOLDER [--chapter N] [--clean]
+```
+
+`--scan` prints `file.txt:line:col  Kind: «text»  -> fix`, at most 50 per chapter, and a total.
+A folder name alone is looked up in `books\`. `Book.save` drops a page from `needs_ocr` when its
+`[Page N needs OCR]` mark is gone from the text.

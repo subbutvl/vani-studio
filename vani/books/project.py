@@ -229,6 +229,8 @@ class Book:
         c = self.chapter(ch)
         text = text.rstrip("\n")
         _write_text(self.path(c), text + "\n")
+        # A page you typed in (its [Page N needs OCR] line is gone) no longer needs OCR.
+        c.needs_ocr = [p for p in c.needs_ocr if f"[Page {p} needs OCR]" in text]
         if status is not None and status != "ready":
             c.status, c.ready_sha = status, None
         elif c.status == "ready":
@@ -362,8 +364,11 @@ def extract_cli(source: str, pages: str | None = None, chapters: str | None = No
                 raise ValueError(f"--chapters {chapters} matches none of the {len(entries)} chapters.")
         paths.ensure_dirs()
 
+        shown: set[int] = set()
+
         def show(pct: int, label: str = "") -> None:
-            if pct % 25 == 0 or pct == 100:
+            if (pct % 25 == 0 or pct == 100) and pct not in shown:
+                shown.add(pct)
                 out(f"  {pct:3d}%  {label}")
 
         book = Book.create(source, lang=lang, ids=ids, pages=page_range, title=title, progress=show)

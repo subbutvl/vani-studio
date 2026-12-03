@@ -262,6 +262,23 @@ is one part. Pick a smaller page range for each chapter, or split the text by
 hand. Running headers are found when they repeat on at least 40% of the
 pages, so on a range of fewer than 5 pages a header may stay in the text.
 
+### Warnings in a chapter (`--scan`)
+
+`VaniStudio.exe --scan books\<book> --clean` cleans the chapters that are still
+as extracted and lists what a voice would read wrongly, by line and column:
+numbers that could not be written in words safely (ranges such as 1990-95,
+times, verse numbers), Roman numerals, words in another script, Tamil typed in
+an old font, sentences over 250 characters, signs and web addresses, and pages
+that need OCR. A chapter you edited is never cleaned again, so your edits stay.
+The Books page (next version) shows the same warnings with Fix, Keep as is and
+"Copy Flagged Text + Cleanup Prompt".
+
+### Old-font Tamil converted to the wrong letters
+
+The app tries every old encoding it knows and keeps the one that reads most
+like Tamil. Anjal text is sometimes taken for TSCII; check the converted
+paragraph and correct it, or paste it into the cleanup prompt.
+
 ## Mantras
 
 ### The engine says "(not downloaded)" or "Voice packages missing"
