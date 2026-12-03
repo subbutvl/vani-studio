@@ -89,11 +89,11 @@ def test_theme_qss_uses_only_palette_colours():
     assert colours and {c.upper() for c in colours} <= allowed
 
 
-def test_window_has_four_pages_and_status(window):
+def test_window_has_five_pages_and_status(window):
     from vani.ui.main_window import PAGES
 
-    assert window.nav.count() == len(PAGES) == 4
-    for i in range(4):
+    assert window.nav.count() == len(PAGES) == 5
+    for i in range(5):
         window.nav.setCurrentRow(i)
         assert window.stack.currentWidget().widget() is window.page(i)
     assert window.vram_label.text()
@@ -275,3 +275,46 @@ def test_mantras_cancel_keeps_nothing(mantras, qtbot):
     qtbot.waitUntil(lambda: tab.job is None, timeout=15000)
     assert tab.preview_btn.isEnabled() and tab.round is None
     assert tab.panel.stage.text().startswith("Cancelled")
+
+
+# ---- Models page --------------------------------------------------------------
+
+def test_models_page_test_then_delete(window, qtbot, app_dir, monkeypatch):
+    from vani.core import paths
+    from vani.engines.base_engine import EngineSpec
+    from vani.core import model_manager
+
+    folder = paths.custom_models_dir() / "fake-model"
+    folder.mkdir(parents=True)
+    (folder / "w.safetensors").write_bytes(b"x" * 4096)
+    registry.register(EngineSpec("fake-mine", f"{__name__}:FakeUiEngine", local_path=str(folder),
+                                 display_name="Fake mine"))
+    try:
+        window.nav.setCurrentRow(3)
+        tab = window.models
+        monkeypatch.setattr(tab, "toggle_play", lambda: None)
+        tab.refresh()
+        names = [tab.tree.topLevelItem(i).text(0) for i in range(tab.tree.topLevelItemCount())]
+        assert names[0].startswith("AudioLDM 2") and "Fake mine  (yours)" in names
+        tab.select("audioldm2-base")
+        assert not tab.test_btn.isEnabled() and tab.download_btn.isEnabled()  # nothing downloaded here
+        tab.select("fake-mine")
+        assert tab.test_btn.isEnabled() and not tab.download_btn.isEnabled()
+        STEP_DELAY["s"] = 0.01
+        tab.test_selected()
+        qtbot.waitUntil(lambda: tab.job is None, timeout=15000)
+        assert tab.test_wav is not None and tab.test_wav.is_file()
+        assert tab.panel.stage.text().startswith("Test passed")
+        assert model_manager._instance.current_engine_id is None  # a test unloads the model
+
+        from PySide6.QtWidgets import QMessageBox
+
+        monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+        tab.delete_selected()
+        assert not folder.exists() and "freed" in tab.panel.stage.text()
+    finally:
+        registry.unregister("fake-mine")
+
+
+def test_settings_has_no_models_card(window):
+    assert not hasattr(window.settings, "models_tree")

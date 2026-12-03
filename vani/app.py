@@ -78,6 +78,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="open the window for 3 seconds, print RAM use, close (start-up check)")
     parser.add_argument("--e2e", action="store_true", help=argparse.SUPPRESS)  # developer check, see BUILD.md
     parser.add_argument("--e2e-mantra", action="store_true", help=argparse.SUPPRESS)  # developer check
+    parser.add_argument("--e2e-models", action="store_true", help=argparse.SUPPRESS)  # developer check
+    parser.add_argument("--hf-login", action="store_true",
+                        help="sign in to Hugging Face once, for the gated voice models")
     parser.add_argument("--minutes", type=int, default=60, help=argparse.SUPPRESS)
     parser.add_argument("--version", action="version", version=f"Vani Studio {__version__}")
     raw = sys.argv[1:] if argv is None else argv
@@ -119,6 +122,16 @@ def main(argv: list[str] | None = None) -> int:
         return recite_cli(args.recite, args.lang, args.engine, args.voice, args.style, args.seed,
                           args.takes, args.whole_verse, args.speed, args.repeats, args.gap, args.bed,
                           args.bed_db, args.cover, args.title, args.mp4, args.format)
+
+    if args.hf_login:
+        from vani.models.catalog import hf_login_main  # noqa: PLC0415
+
+        return hf_login_main()
+
+    if args.e2e_models:
+        from vani.tools import e2e_gui  # noqa: PLC0415
+
+        return e2e_gui.main(["--models"])
 
     if args.e2e_mantra:
         from vani.tools import e2e_gui  # noqa: PLC0415

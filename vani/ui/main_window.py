@@ -23,7 +23,7 @@ from vani.ui.widgets import QtLogBridge, label
 
 log = logging.getLogger(__name__)
 
-PAGES = ("Soundscapes", "Loop Extender", "Mantras", "Settings")
+PAGES = ("Soundscapes", "Loop Extender", "Mantras", "Models", "Settings")
 SETTINGS = PAGES.index("Settings")
 STATUS_INTERVAL_MS = 2000
 LOG_MAX_LINES = 2000
@@ -103,6 +103,10 @@ class MainWindow(QMainWindow):
                 from vani.ui.mantra_tab import MantraTab  # noqa: PLC0415 - built on first visit
 
                 w = MantraTab(self.runner, self._mm_factory)
+            elif index == 3:
+                from vani.ui.models_tab import ModelsTab  # noqa: PLC0415
+
+                w = ModelsTab(self.runner, self._mm_factory)
             else:
                 w = SettingsPage(self.runner)
                 w.saved.connect(self.refresh_status)
@@ -135,6 +139,10 @@ class MainWindow(QMainWindow):
     @property
     def mantras(self):
         return self.page(2)
+
+    @property
+    def models(self):
+        return self.page(3)
 
     @property
     def settings(self) -> SettingsPage:
@@ -238,7 +246,7 @@ class MainWindow(QMainWindow):
                 if j._thread is not None:
                     j._thread.wait(15000)
         self.timer.stop()
-        for i in (0, 2):
+        for i in (0, 2, 3):
             if i in self._pages:
                 self._pages[i].shutdown()
         logging.getLogger().removeHandler(self.log_bridge)
