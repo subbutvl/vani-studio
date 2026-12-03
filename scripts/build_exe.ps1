@@ -43,6 +43,18 @@ foreach ($f in 'ffmpeg.exe', 'ffprobe.exe') {
     if (Test-Path $src) { Copy-Item $src (Join-Path $Dist 'bin') -Force }
 }
 
+Write-Host "==> Copying fonts (only the files the app loads)" -ForegroundColor Cyan
+$Fonts = & $Python -c "from vani.ui.theme import FONT_FILES; print(chr(10).join(FONT_FILES))"
+foreach ($rel in $Fonts) {
+    $src = Join-Path $Repo "assets/fonts/$rel"
+    if (-not (Test-Path $src)) { Write-Warning "Font missing: $rel"; continue }
+    $dst = Join-Path $Dist "assets/fonts/$rel"
+    New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
+    Copy-Item $src $dst -Force
+    $lic = Join-Path (Split-Path (Split-Path $src)) 'OFL.txt'
+    if (Test-Path $lic) { Copy-Item $lic (Split-Path (Split-Path $dst)) -Force }
+}
+
 $SizeMB = [math]::Round(((Get-ChildItem $Dist -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
 Write-Host "==> Built $Dist ($SizeMB MB)" -ForegroundColor Green
 

@@ -12,12 +12,14 @@ inside).
 
 | Stage | What it adds | Status |
 | --- | --- | --- |
-| PR 0 – Scaffolding | Folder layout, settings file, self-test, docs, first `.exe` | **This version** |
-| PR 1 – Headless core | Folders and config in full, loop extender, MP3 cover art, MP4 export | Next |
+| PR 0 – Scaffolding | Folder layout, settings file, self-test, docs, first `.exe` | Done |
+| PR 1 – Headless core | Settings, logging, loop extender, MP3 cover art, MP4 export, cache report | **This version** |
 | PR 2 – AI engines | AudioLDM 2 and MusicGen-Small, model download, `docs/MODELS.md` | Planned |
 | PR 3 – App window | Dark Olive Garden UI, user guide, full `.exe` | Planned |
 
-Right now the app can check your setup (`--selftest`). It cannot make sound yet.
+Right now the app works from the command line: it can check your setup and turn
+any short clip into a seamless long track with cover art. AI generation (PR 2)
+and the app window (PR 3) come next.
 
 ## Quick start (about 5 minutes once Python is installed)
 
@@ -61,7 +63,23 @@ Open **PowerShell** and run these lines one at a time.
    python -m pytest
    ```
 
-   You should see `15 passed`.
+   The last line should say `passed` with no `failed`.
+
+7. Try the loop extender (no AI needed). First make a test clip and cover:
+
+   ```powershell
+   python -m vani.tools.make_test_audio
+   ```
+
+   Then build a 2-minute MP3 with the cover inside, plus a video:
+
+   ```powershell
+   python -m vani.audio.loop_extender soundscapes\test_rain.wav --minutes 2 --cover soundscapes\test_cover.png --title "Test Rain" --mp4
+   ```
+
+   The files land in `outputs\`. Open the MP3 in Windows Media Player or VLC
+   and you should see the cover. Use `--minutes 60` for an hour-long track
+   (it takes about a minute).
 
 New to all this? Start with [docs/SETUP.md](docs/SETUP.md), which explains each
 step and what to install first.

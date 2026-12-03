@@ -11,7 +11,7 @@ D:\OrganizedProjects\AI-Experiments\vani-studio\     <- the Git repo (github.com
   docs\             these guides                              [in Git]
   packaging\        PyInstaller spec for the .exe             [in Git]
   scripts\          build_exe.ps1                             [in Git]
-  assets\fonts\     free UI fonts (.ttf)                      [in Git]
+  assets\fonts\     free UI fonts; the 16 used files           [in Git; extra fonts you add are ignored]
   models\           ALL AI models, one copy only              [NOT in Git]
     hf\             Hugging Face downloads (HF_HOME)
     torch\          PyTorch cache (TORCH_HOME)
@@ -43,7 +43,7 @@ time you run `python -m vani.app --selftest`.
 | `docs\` | Beginner guides | Developers | No |
 | `packaging\` | Instructions for building the `.exe` | Developers | No |
 | `scripts\` | Helper scripts, such as `build_exe.ps1` | Developers | No |
-| `assets\fonts\` | Font files for the app window | You, once (see its README) | No |
+| `assets\fonts\` | Font files for the app window | Already in Git | Only extra fonts you added yourself |
 | `models\` | AI model weights, many GB | The model download (PR 2) | Only to free space; models re-download |
 | `models\custom\` | Your own models | You | Yes, if you remove their registry entry |
 | `bin\` | FFmpeg | You, once (SETUP step 6) | No, the app needs it |
@@ -62,13 +62,30 @@ The app works without this file. Create it next to `README.md` (or next to
 
 ```json
 {
-  "models_dir": "E:\\AI\\vani-models"
+  "models_dir": "E:\\AI\\vani-models",
+  "outputs_dir": "outputs",
+  "temp_dir": "temp",
+  "vram_limit_gb": 5.5,
+  "default_sample_rate": 44100,
+  "auto_purge_temp": true,
+  "offline": false
 }
 ```
 
+| Setting | Meaning | Default |
+| --- | --- | --- |
+| `models_dir` | The one folder for all AI models | `models` |
+| `outputs_dir` | Where finished MP3 / MP4 files go | `outputs` |
+| `temp_dir` | Work files during a job | `temp` |
+| `vram_limit_gb` | Never load a model that needs more GPU memory than this | `5.5` |
+| `default_sample_rate` | Sample rate of finished audio | `44100` |
+| `auto_purge_temp` | Delete a job's work files once its output is checked | `true` |
+| `offline` | Never touch the internet (set after the one-time model download) | `false` |
+
 - `models_dir` can be a full path or a path relative to the app folder
   (for example `"../models"`). Use double backslashes `\\` inside JSON.
-- PR 1 adds more settings (outputs folder, VRAM limit, auto-delete temp).
+- Every setting is optional. A wrong value is ignored and the default is used.
+- The Settings screen (PR 3) writes this file for you; unknown keys are kept.
 
 ## The .exe and the models folder
 

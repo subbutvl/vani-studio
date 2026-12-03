@@ -41,14 +41,15 @@
 2. Writes `dist\VaniStudio\config.json` so `models_dir` points at the repo's
    `models\` folder. The `.exe` and the source share one copy of the models.
 3. Creates `bin\`, `soundscapes\`, `outputs\`, `temp\`, `logs\` beside the
-   `.exe`, and copies `bin\ffmpeg.exe` and `bin\ffprobe.exe` if you have them.
+   `.exe`, copies `bin\ffmpeg.exe` and `bin\ffprobe.exe`, and copies the 16 app
+   fonts (with licences) into `assets\fonts\`. Rebuild after changing FFmpeg.
 4. Runs `VaniStudio.exe --selftest`.
 
 ## What is inside, and how big
 
 | Stage | Inside `dist\VaniStudio\` | Size |
 | --- | --- | --- |
-| PR 0 (now) | Python runtime and the app code | ~10–20 MB |
+| PR 0–1 (now) | Python runtime, app code, fonts, and FFmpeg (about 220 MB of it) | ~240 MB |
 | PR 2 onward | + PyTorch with CUDA libraries, diffusers, transformers | ~3 GB |
 | PR 3 onward | + PySide6 window libraries and fonts | ~3 GB |
 

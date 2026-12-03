@@ -29,3 +29,24 @@ PALETTE = Palette()
 RADIUS_PX = 4
 PROGRESS_RADIUS_PX = 2
 BORDER_PX = 1
+
+# Font files the app loads (relative to assets/fonts/). Only these are kept in Git;
+# see .gitignore and assets/fonts/README.md. PR 3 loads them with QFontDatabase.
+FONT_FILES: tuple[str, ...] = (
+    "Fraunces/static/Fraunces_72pt-Regular.ttf",
+    "Fraunces/static/Fraunces_72pt-SemiBold.ttf",
+    "Plus_Jakarta_Sans/static/PlusJakartaSans-Regular.ttf",
+    "Plus_Jakarta_Sans/static/PlusJakartaSans-Medium.ttf",
+    "Plus_Jakarta_Sans/static/PlusJakartaSans-SemiBold.ttf",
+    "Noto_Serif_Tamil/static/NotoSerifTamil-Regular.ttf",
+    "Noto_Serif_Tamil/static/NotoSerifTamil-Medium.ttf",
+    "Noto_Serif_Tamil/static/NotoSerifTamil-SemiBold.ttf",
+    "Noto_Serif_Devanagari/static/NotoSerifDevanagari-Regular.ttf",
+    "Noto_Serif_Devanagari/static/NotoSerifDevanagari-Medium.ttf",
+    "Noto_Serif_Devanagari/static/NotoSerifDevanagari-SemiBold.ttf",
+    "JetBrains_Mono/static/JetBrainsMono-Regular.ttf",
+    "JetBrains_Mono/static/JetBrainsMono-Medium.ttf",
+    "Inter/static/Inter_18pt-Regular.ttf",
+    "Inter/static/Inter_18pt-Medium.ttf",
+    "Inter/static/Inter_18pt-SemiBold.ttf",
+)

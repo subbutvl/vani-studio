@@ -12,7 +12,7 @@ you should see afterwards. Run commands in **PowerShell** (press Start, type
 | NVIDIA GPU driver (2024 or newer) | Runs the AI models on the GPU (needed from PR 2) | ~700 MB |
 | Python 3.12 (64-bit) | Runs the app from source | ~100 MB |
 | Git | Downloads the project and its updates | ~300 MB |
-| FFmpeg (essentials build) | Joins, converts and tags audio (needed from PR 1) | ~100 MB |
+| FFmpeg (essentials build) | Joins, converts and tags audio (required) | ~100 MB |
 | Free disk space | Python packages ~4 GB, AI models ~8–10 GB | 15 GB or more |
 
 > **Why exactly Python 3.12?** PyTorch and the audio libraries are tested on
@@ -117,7 +117,7 @@ nothing clashes with other projects.
 
 ## Step 6. Put FFmpeg in the `bin` folder
 
-FFmpeg is needed from PR 1. You can do this now.
+The loop extender and every export need FFmpeg, so the self-test fails without it.
 
 1. Open <https://www.gyan.dev/ffmpeg/builds/> and download
    **ffmpeg-release-essentials.zip**.
@@ -133,10 +133,10 @@ If FFmpeg is already on your PATH (for example in `C:\ffmpeg\bin`), the app
 uses that too, but a copy in `bin\` is preferred because the `.exe` build takes
 it from there.
 
-## Step 7. Fonts (optional until PR 3)
+## Step 7. Fonts
 
-The app window (PR 3) uses free fonts. See [assets/fonts/README.md](../assets/fonts/README.md)
-for which files to download and where to put them.
+The fonts the app needs are already in Git, so a fresh clone has them. If the
+self-test says some are missing, see [assets/fonts/README.md](../assets/fonts/README.md).
 
 ## Step 8. Run the self-test
 
@@ -162,6 +162,8 @@ Vani Studio 0.0.1 self-test
 [OK  ] logs             ...\vani-studio\logs
 [OK  ] bin              ...\vani-studio\bin
 [OK  ] FFmpeg           ...\vani-studio\bin\ffmpeg.exe
+[OK  ] ffprobe          ...\vani-studio\bin\ffprobe.exe
+[OK  ] Fonts            16 of 16 found in ...\vani-studio\assets\fonts
 [OK  ] HF_HOME          ...\vani-studio\models\hf
 [WARN] CUDA             PyTorch not installed yet (it arrives with the AI engines in PR 2)
 [OK  ] Duplicate cache  none found
@@ -180,10 +182,23 @@ The self-test also creates any missing folders, so it is safe to run any time.
 python -m pytest
 ```
 
-Expected: `15 passed`. Tests marked `gpu` (from PR 2) are skipped unless you
+Expected: the last line says `passed` with no `failed` (about 50 tests, under a
+minute; the audio tests need FFmpeg). Tests marked `gpu` (from PR 2) are skipped unless you
 ask for them with `python -m pytest -m gpu`.
 
-## Step 10. Build the .exe (optional)
+## Step 10. Try the loop extender
+
+```powershell
+python -m vani.tools.make_test_audio
+```
+
+```powershell
+python -m vani.audio.loop_extender soundscapes\test_rain.wav --minutes 2 --cover soundscapes\test_cover.png --title "Test Rain"
+```
+
+Expected last line: `Done: ...\outputs\test_rain_2min.mp3  (120.0 s)`.
+
+## Step 11. Build the .exe (optional)
 
 See [BUILD.md](BUILD.md).
 
