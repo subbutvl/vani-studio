@@ -99,6 +99,38 @@ python -m vani.audio.loop_extender soundscapes\<your clip>.wav --minutes 60 --co
 - MusicGen likes instruments and style: "slow ambient pad with tanpura drone,
   no drums".
 
+## Phase 2: voices for mantras (Sanskrit, Tamil, Hindi)
+
+| Engine id | What it does | Download | GPU memory (measured) | Speed | Licence |
+| --- | --- | --- | --- | --- | --- |
+| `indic-parler-tts` | Named voices (Sanskrit: Aryan; Tamil: Jaya, Kavitha; Hindi: Rohit, Divya, Aman, Rani). Pace and tone are set in words. | ~3.8 GB | 2.1 GB peak (half precision) | about real time; 35 s to load | Apache-2.0 |
+| `indicf5` | Copies the voice of a short reference clip. Tamil and Hindi (no Sanskrit). | ~1.4 GB | 1.45 GB peak | about real time; 6 s to load | MIT |
+
+Two small helper downloads come with them: `flan-t5-tokenizer` (10 MB, for
+Parler) and `vocos-24khz` (50 MB, IndicF5's vocoder).
+
+Both models are **gated**: once, open
+[indic-parler-tts](https://huggingface.co/ai4bharat/indic-parler-tts) and
+[IndicF5](https://huggingface.co/ai4bharat/IndicF5), click Agree, then sign in
+on this PC (a Read token is enough; never put it in a file in this project):
+
+```powershell
+.\.venv\Scripts\hf.exe auth login
+```
+
+```powershell
+python -m vani.tools.download_models phase2
+```
+
+The login is saved under your user profile, not in `models\`, and the download
+command reads it from there. If you get `WinError 10054 ... forcibly closed`,
+run the command again: the download tool tries IPv4 first, which fixed this on
+the target laptop.
+
+These voices need an older `transformers` than the app, so they run in their
+own environment (`packaging\voice-requirements.txt` says how to make it). The
+P2-1 listening test is `scripts\voice_spike.py`.
+
 ## Where the models live
 
 ```text
