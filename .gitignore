@@ -1,0 +1,35 @@
+# ---- Vani Studio: heavy or personal folders (never in Git) ----
+# AI model weights: one central folder, many GB. Only the example registry is tracked.
+models/*
+!models/models_registry.example.json
+
+outputs/
+soundscapes/
+temp/
+logs/
+config.json
+
+# FFmpeg binaries are downloaded once, not committed
+bin/*.exe
+bin/*.dll
+
+# PyInstaller output and its temp files
+dist/
+build/
+
+# ---- Python ----
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ---- Editors / OS ----
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

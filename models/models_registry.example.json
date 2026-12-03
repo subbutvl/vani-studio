@@ -1,0 +1,12 @@
+{
+  "_comment": "Copy this file to models_registry.json (same folder) to add your own models. Built-in engines need no entry. local_path is relative to the models folder.",
+  "engines": [
+    {
+      "id": "my-custom-soundscape",
+      "class": "vani.engines.audioldm2_engine:AudioLDM2Engine",
+      "source": null,
+      "local_path": "custom/my-audioldm2-finetune",
+      "domain": "soundscape"
+    }
+  ]
+}
