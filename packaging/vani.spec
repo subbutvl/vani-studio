@@ -15,7 +15,8 @@ EXCLUDES = [
     "PySide6.QtQuick", "PySide6.QtQuick3D", "PySide6.QtQml", "PySide6.QtPdf", "PySide6.QtCharts",
     "PySide6.QtDataVisualization", "PySide6.QtSql", "PySide6.QtTest", "PySide6.QtDesigner",
     "torchvision", "torchaudio", "tensorflow", "jax", "flax", "onnxruntime",
-    "torch.utils.tensorboard", "sklearn", "pandas",
+    "sklearn", "pandas",
+    # (torch.utils.tensorboard stays: the voice packages import it.)
 ]
 
 # The AI engines are imported lazily (inside load()), so PyInstaller cannot see
@@ -42,6 +43,18 @@ for pkg in (
 ):
     hidden += collect_submodules(pkg)
 
+# Phase 2 voices. The voice packages themselves live in voice_libs\ beside the exe
+# (not in it); here go our own voice modules plus every standard-library and app
+# module the voice helper was seen importing (packaging/voice_modules.txt, made by
+# scripts/trace_voice_modules.py), since PyInstaller cannot see imports from voice_libs.
+hidden += [
+    "vani.voice.helper", "vani.voice.client", "vani.voice.recite", "vani.text.pronounce",
+    "vani.engines.parler_engine", "vani.engines.indicf5_engine", "vani.engines._tts_common",
+]
+_voice_modules = REPO / "packaging" / "voice_modules.txt"
+hidden += [ln.strip() for ln in _voice_modules.read_text(encoding="utf-8").splitlines()
+           if ln.strip() and not ln.startswith("#")]
+
 # Libraries that read their own version or data files at import time.
 datas = []
 for dist in ("torch", "transformers", "diffusers", "tokenizers", "huggingface_hub", "safetensors",
@@ -51,6 +64,15 @@ for dist in ("torch", "transformers", "diffusers", "tokenizers", "huggingface_hu
         datas += copy_metadata(dist)
     except Exception:  # not installed: fine
         pass
+# ...and those the voice helper checks (packaging/voice_dists.txt, from the same trace).
+_seen = {d["dest"] if isinstance(d, dict) else d[1] for d in datas}
+for dist in (REPO / "packaging" / "voice_dists.txt").read_text(encoding="utf-8").splitlines():
+    dist = dist.strip()
+    if dist and not dist.startswith("#"):
+        try:
+            datas += [m for m in copy_metadata(dist) if m[1] not in _seen]
+        except Exception:  # noqa: BLE001
+            pass
 datas += collect_data_files("transformers", includes=["**/*.json", "**/*.txt"])
 datas += collect_data_files("diffusers", includes=["**/*.json"])
 datas += collect_data_files("kernels")  # python_depends.json, read when diffusers imports it

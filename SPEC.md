@@ -347,3 +347,55 @@ includes `models/`. Post-build writes `config.json` (`models_dir` → repo
 `models/`), creates runtime folders, copies FFmpeg, `FONT_FILES` (+ OFL) and
 `assets/icons/vani.png`, then runs `VaniStudioCLI.exe --selftest` and `--smoke`.
 A rebuild keeps `soundscapes/`, `outputs/` and `logs/` (copied to `dist/_kept/`, copied back and size-checked; the backup is deleted only when all files are back).
+
+# Phase 2 — Mantra & shloka generator
+
+## 2.1 Verse text — Frozen (P2-1, P2-2)
+
+`vani/text/indic.py`: `normalize`, `split_segments(text, lang) -> list[Segment(text, end)]`
+(end: "danda" | "double" | "line"), `verses(segments)` (half-lines joined by commas,
+one per double danda), `detect_script`, `check_language`, `summary`.
+`vani/text/presets.py`: `Verse(name, lang, text)`, `PRESETS`, `by_name`.
+`vani/text/pronounce.py`: `apply(text, lang, table=None)` replaces whole words from
+`pronunciations.json` (beside config.json; tables per language plus "all").
+
+## 2.2 Voice helper and engines — Frozen (P2-2)
+
+The voices need transformers 4.46 (the soundscape engines need 5.x), so they run in a
+helper process: the same Python or `VaniStudioCLI.exe --voice-helper`, with
+`paths.voice_libs_dir()` (`<app_root>/voice_libs`, from `packaging/voice-libs.txt` via
+`scripts/build_voice_libs.ps1`) first on `sys.path`. torch and numpy are shared.
+
+```python
+# vani/voice/helper.py  JSON lines: stdin requests, stdout replies {"ok": bool, ...}
+#   ping | load {engine: parler|indicf5, device, dtype} | speak {text, lang, seed, out,
+#   description (parler) | ref_wav, ref_text, speed (indicf5)} | unload | quit
+#   Library prints go to stderr. Writes 44.1 kHz stereo PCM_16 via .partial.
+# vani/voice/client.py
+VoiceHelper(command=None, env=None): start() request(cmd, cancel=None, timeout) stop() kill()
+VoiceHelperError(message, kind)   # kind: missing_libs | not_downloaded | vram | silent | dead | timeout | ...
+# Cancel during a request kills the helper and raises JobCancelled.
+
+# vani/engines/base_engine.py
+TtsRequest(text, lang, voice=None, style="calm", seed=None, speed=1.0)
+TtsResult(wav_path, seconds, meta)
+# vani/engines/_tts_common.py  HelperTtsEngine(BaseEngine): out_of_process = True
+#   load() starts the helper and loads the model; unload() stops the helper (GPU memory
+#   back to baseline). synthesize(TtsRequest, progress, cancel) -> TtsResult.
+#   ModelManager does not import torch for out_of_process engines.
+# vani/engines/parler_engine.py  ParlerTtsEngine  id indic-parler-tts  sa/ta/hi
+#   SPEAKERS {sa: Aryan; ta: Jaya, Kavitha; hi: Divya, Rohit, Aman, Rani}
+#   STYLES calm | chant | expressive | clear  (descriptions with {speaker})
+# vani/engines/indicf5_engine.py  IndicF5Engine  id indicf5  ta/hi (+ sa experimental)
+#   voices: models/custom/voices/<id>.wav + <id>.txt; built-in parler-<speaker> made on
+#   first use by Parler in the same helper (one model at a time). speed 0.5-1.5.
+```
+
+`vani/voice/recite.py`: `recite(ReciteOptions, engine, progress, cancel) -> ReciteResult`
+(takes 1-5, seeds base + 1000 x take, simple pauses 0.6 / 1.2 s with 8 ms fades) and
+`recite_cli`, behind `--recite TEXT --lang sa|hi|ta [--engine --voice --style --speed
+--takes --whole-verse --seed]`.
+
+Exe: `voice_libs/` is copied beside the exe. `packaging/voice_modules.txt` and
+`voice_dists.txt` (from `scripts/trace_voice_modules.py`) list the stdlib/app modules
+and package metadata the helper imports from outside voice_libs; `vani.spec` adds them.

@@ -127,9 +127,55 @@ command reads it from there. If you get `WinError 10054 ... forcibly closed`,
 run the command again: the download tool tries IPv4 first, which fixed this on
 the target laptop.
 
-These voices need an older `transformers` than the app, so they run in their
-own environment (`packaging\voice-requirements.txt` says how to make it). The
-P2-1 listening test is `scripts\voice_spike.py`.
+These voices need an older `transformers` (4.46) than the soundscape engines
+(5.x), so they run in a **voice helper**: a second process started by the app.
+It is the same Python and the same PyTorch, with the folder `voice_libs\` put
+first, which holds only what the voices add (about 0.7 GB). Make it once:
+
+```powershell
+.\scripts\build_voice_libs.ps1
+```
+
+`build_exe.ps1` copies it next to the exe. When the voice finishes, the helper
+quits, so all of its GPU memory is given back.
+
+### Try the voices
+
+```powershell
+python -m vani.app --recite "Gayatri mantra" --lang sa
+```
+
+```powershell
+python -m vani.app --recite "Thirukkural 1" --lang ta --engine indicf5 --speed 0.85
+```
+
+The built app does the same: `.\dist\VaniStudio\VaniStudioCLI.exe --recite ...`.
+WAVs go to `outputs\`. Options:
+
+| Option | What it does |
+| --- | --- |
+| `--recite TEXT` | A preset name (`Gayatri mantra`, `Mahamrityunjaya mantra`, `Om Namah Shivaya`, `Thirukkural 1`), a `.txt` file, or the verse itself |
+| `--lang sa\|hi\|ta` | Sanskrit, Hindi or Tamil (required) |
+| `--engine` | `indic-parler-tts` (default; the only one with Sanskrit) or `indicf5` |
+| `--voice` | Parler: `Aryan` (sa), `Jaya` or `Kavitha` (ta), `Divya`, `Rohit`, `Aman` or `Rani` (hi). IndicF5: `parler-jaya`, `parler-divya`, ... or your own voice |
+| `--style` | Parler's delivery: `calm` (default), `chant`, `expressive`, `clear` |
+| `--speed` | IndicF5's own pace, 0.5 to 1.5 (0.85 is a little slower) |
+| `--takes N` | Make 1 to 5 versions with different seeds, to keep the best |
+| `--whole-verse` | Speak each verse in one go (a more natural melody) instead of half-line by half-line |
+| `--seed N` | Make the same recitation again |
+
+**IndicF5 voices.** IndicF5 copies the voice in a short clip. The built-in
+`parler-*` voices are made by Parler-TTS the first time you use them (saved in
+`models\custom\voices\`). For your own voice, record 6 to 15 seconds of clear
+speech and save it there as `my-voice.wav`, with exactly what you said in
+`my-voice.txt`; then use `--voice my-voice`. Only use voices you have
+permission to copy.
+
+**Pronunciation fixes.** If a word comes out wrong, add it to
+`pronunciations.json` (beside `config.json`, created on the first
+`--recite`) with a spelling that sounds right, for example
+`"sa": {"त्र्यम्बकं": "त्रि-अम्बकम्"}`. Only whole words are replaced, and only
+in what is spoken.
 
 ## Where the models live
 

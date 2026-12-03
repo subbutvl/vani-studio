@@ -23,6 +23,10 @@ BUILTIN_SPECS: tuple[EngineSpec, ...] = (
                source="cvssp/audioldm2-music", display_name="AudioLDM 2 (music)"),
     EngineSpec("musicgen-small", "vani.engines.musicgen_engine:MusicGenEngine",
                source="facebook/musicgen-small", display_name="MusicGen Small"),
+    EngineSpec("indic-parler-tts", "vani.engines.parler_engine:ParlerTtsEngine", domain="tts",
+               source="ai4bharat/indic-parler-tts", display_name="Indic Parler-TTS"),
+    EngineSpec("indicf5", "vani.engines.indicf5_engine:IndicF5Engine", domain="tts",
+               source="ai4bharat/IndicF5", display_name="IndicF5"),
 )
 
 _extra: dict[str, EngineSpec] = {}  # registered at runtime (tests, plugins)

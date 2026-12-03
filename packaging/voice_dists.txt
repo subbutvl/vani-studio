@@ -1,0 +1,37 @@
+# Package metadata the voice helper needs in the exe (made by
+# scripts/trace_voice_modules.py). vani.spec copies it.
+Jinja2
+MarkupSafe
+PyYAML
+Pygments
+accelerate
+annotated-types
+certifi
+cffi
+charset-normalizer
+click
+colorama
+filelock
+fsspec
+idna
+markdown-it-py
+mdurl
+mpmath
+numpy
+packaging
+pillow
+psutil
+pydantic
+pydantic_core
+requests
+rich
+safetensors
+scipy
+setuptools
+soundfile
+sympy
+torch
+tqdm
+typing-inspection
+typing_extensions
+urllib3

@@ -140,6 +140,17 @@ def ffprobe_exe() -> Path:
     )
 
 
+def voice_libs_dir() -> Path:
+    """The voice engines' own Python packages (transformers 4.46 and friends), used only
+    by the voice helper process. Built by scripts/build_voice_libs.ps1; not in Git."""
+    return app_root() / "voice_libs"
+
+
+def voices_dir() -> Path:
+    """IndicF5 reference voices: <id>.wav plus <id>.txt (what the clip says)."""
+    return custom_models_dir() / "voices"
+
+
 def fonts_dir() -> Path:
     """assets/fonts beside the app (the build script copies the fonts next to the .exe)."""
     return app_root() / "assets" / "fonts"

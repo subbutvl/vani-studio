@@ -96,6 +96,27 @@ def split_segments(text: str, lang: str | None = None) -> list[Segment]:
     return segs
 
 
+def verses(segments: list[Segment]) -> list[Segment]:
+    """Join half-lines into whole verses (up to each double danda), for voices that
+    sound more natural speaking a full verse at once. Half-line breaks become
+    commas, which Parler-TTS turns into short breaths."""
+    out: list[Segment] = []
+    buf: list[str] = []
+    for seg in segments:
+        buf.append(seg.text)
+        if seg.end == "double":
+            out.append(Segment(_join_halves(buf), "double"))
+            buf = []
+    if buf:
+        out.append(Segment(_join_halves(buf), "double"))
+    return out
+
+
+def _join_halves(parts: list[str]) -> str:
+    return ", ".join(p.rstrip(",;: ") if i == len(parts) - 1 else p.rstrip(",.;: ")
+                     for i, p in enumerate(parts))
+
+
 def _speakable(piece: str) -> bool:
     return any(unicodedata.category(c)[0] == "L" for c in piece)
 
