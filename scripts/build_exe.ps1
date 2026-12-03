@@ -33,16 +33,23 @@ $Dist = Join-Path $DistRoot 'VaniStudio'
 # dist\_kept is ever deleted: if a build fails, the files wait there for the next one.
 $Keep = Join-Path $DistRoot '_kept'
 $KeepNames = 'soundscapes', 'outputs', 'logs'
+# Copy (never move) into the backup, then check the copy, before PyInstaller runs.
 foreach ($n in $KeepNames) {
     $src = Join-Path $Dist $n
     if (-not (Test-Path $src)) { continue }
+    $files = @(Get-ChildItem $src -Recurse -File -Force)
+    if ($files.Count -eq 0) { continue }
     $dst = Join-Path $Keep $n
     New-Item -ItemType Directory -Force -Path $dst | Out-Null
-    foreach ($item in Get-ChildItem $src -Force) {
-        $target = Join-Path $dst $item.Name
-        if (-not (Test-Path $target)) { Move-Item $item.FullName $target }
+    foreach ($f in $files) {
+        $rel = $f.FullName.Substring($src.Length + 1)
+        $target = Join-Path $dst $rel
+        if (Test-Path $target) { continue }  # an older backup copy wins; never overwrite it
+        New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+        Copy-Item -LiteralPath $f.FullName -Destination $target
+        if ((Get-Item -LiteralPath $target).Length -ne $f.Length) { throw "Backup of $($f.FullName) failed; nothing was deleted." }
     }
-    Write-Host "    keeping $n\ from the previous build" -ForegroundColor DarkGray
+    Write-Host "    backed up $($files.Count) file(s) in $n\ to $dst" -ForegroundColor DarkGray
 }
 
 Write-Host "==> Building VaniStudio with PyInstaller" -ForegroundColor Cyan
@@ -51,13 +58,26 @@ if ($LASTEXITCODE -ne 0) { throw ("PyInstaller failed (exit $LASTEXITCODE). Your
         "If the error says 'being used by another process', close any window, terminal or player " +
         "open inside $Dist and run the build again.") }
 
+# Copy everything back, check every file arrived with its size, and only then drop the backup.
+$restoredAll = $true
 foreach ($n in $KeepNames) {
     $saved = Join-Path $Keep $n
-    if (Test-Path $saved) {
-        Move-Item $saved (Join-Path $Dist $n)
+    if (-not (Test-Path $saved)) { continue }
+    $count = 0
+    foreach ($f in Get-ChildItem $saved -Recurse -File -Force) {
+        $rel = $f.FullName.Substring($saved.Length + 1)
+        $target = Join-Path (Join-Path $Dist $n) $rel
+        New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+        if (-not (Test-Path $target)) { Copy-Item -LiteralPath $f.FullName -Destination $target }
+        if ((Get-Item -LiteralPath $target).Length -ne $f.Length) { $restoredAll = $false } else { $count++ }
     }
+    Write-Host "    restored $count file(s) to $n\" -ForegroundColor DarkGray
 }
-if ((Test-Path $Keep) -and -not (Get-ChildItem $Keep -Force | Select-Object -First 1)) { Remove-Item $Keep }
+if ((Test-Path $Keep) -and $restoredAll) {
+    Remove-Item $Keep -Recurse -Force
+} elseif (Test-Path $Keep) {
+    Write-Warning "Some files could not be put back. A full copy stays in $Keep."
+}
 
 Write-Host "==> Writing config.json (models_dir -> repo models folder)" -ForegroundColor Cyan
 $ModelsDir = Join-Path $Repo 'models'

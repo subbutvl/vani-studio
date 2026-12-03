@@ -127,8 +127,8 @@ Delete `build\` and `dist\`, then run `.\scripts\build_exe.ps1` again. The
 script already passes `--clean`, so this is rarely needed.
 
 A rebuild replaces `dist\VaniStudio\`, but the script keeps what the built app
-made: it moves `soundscapes\`, `outputs\` and `logs\` to `dist\_kept\` during
-the build and puts them back afterwards. If a build fails, they wait safely in
+made: it copies `soundscapes\`, `outputs\` and `logs\` to `dist\_kept\` (checking each file) during
+the build, copies them back afterwards, checks every file arrived, and only then deletes the backup. If a build fails, they wait safely in
 `dist\_kept\` and come back with the next successful build. Do not delete
 `dist\` while `dist\_kept\` holds files you want.
 

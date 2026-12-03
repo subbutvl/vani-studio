@@ -346,4 +346,4 @@ QtWebEngine, Qt3D, QtQuick/QML, QtPdf, QtCharts, QtSql and more. `datas` never
 includes `models/`. Post-build writes `config.json` (`models_dir` → repo
 `models/`), creates runtime folders, copies FFmpeg, `FONT_FILES` (+ OFL) and
 `assets/icons/vani.png`, then runs `VaniStudioCLI.exe --selftest` and `--smoke`.
-A rebuild keeps `soundscapes/`, `outputs/` and `logs/` (parked in `dist/_kept/`).
+A rebuild keeps `soundscapes/`, `outputs/` and `logs/` (copied to `dist/_kept/`, copied back and size-checked; the backup is deleted only when all files are back).
