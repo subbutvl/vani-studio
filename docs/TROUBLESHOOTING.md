@@ -230,6 +230,21 @@ once (see [MODELS.md](MODELS.md), "Phase 2"). The voice packages live in
 `voice_libs\` beside the app; from source, build them with
 `.\scripts\build_voice_libs.ps1`. `--selftest` shows both lines.
 
+### A recording or clip says "Too quiet", "Silent" or "Too short"
+
+The Voices page checks every clip before it can be used. "Silent" means the
+microphone gave nothing: check **Windows Settings > Privacy & security >
+Microphone** (allow desktop apps) and that the right microphone is the default
+input in **Sound settings**. "Too quiet": speak closer to the microphone.
+"Too short": the silence at both ends is trimmed first, so speak for at least
+6 s. A clip recorded on a phone, imported with **Import clip...**, often
+sounds cleaner than a laptop microphone.
+
+### A copied voice sounds wrong
+
+Check that the transcript matches the clip word for word, in its own script.
+Background noise in the clip is copied too; record again in a quieter room.
+
 ### Preview takes a minute before anything happens
 
 The first preview starts the voice helper and loads the model (Parler-TTS

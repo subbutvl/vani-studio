@@ -73,9 +73,22 @@ def main() -> int:
     bar.setValue(bar.maximum())
     snap("mantras_track")
     win.nav.setCurrentRow(3)
+    v = win.voices
+    v.new_profile("indic-parler-tts")
+    v.name.setText("Temple chant (Aryan)")
+    v.description.setPlainText("{speaker} chants very slowly in a deep, steady voice with a slight echo, like a "
+                               "priest in a stone temple hall. Very clear audio, no background noise.")
+    v.speed.setValue(80)
+    snap("voices")
+    v.filter.setCurrentIndex(v.filter.findData("ta"))
+    v.select("indicf5-parler-jaya")
+    bar = win._scrolls[3].verticalScrollBar()
+    bar.setValue(bar.maximum())
+    snap("voices_copied")
+    win.nav.setCurrentRow(4)
     win.models.select("indic-parler-tts")
     snap("models")
-    win.nav.setCurrentRow(4)
+    win.nav.setCurrentRow(5)
     snap("settings")
     win.close()
     return 0

@@ -65,6 +65,7 @@ class TtsRequest:
     style: str = "calm"        # Parler delivery preset (see parler_engine.STYLES)
     seed: int | None = None
     speed: float = 1.0         # IndicF5 only: its own pace control (0.5-1.5); Parler uses style words
+    description: str | None = None  # Parler only: a voice profile's own words, in place of the style
 
 
 @dataclass

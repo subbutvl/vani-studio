@@ -24,8 +24,8 @@ Before you start, you need:
   python -m vani.app
   ```
 
-The window has five pages on the left: **Soundscapes**, **Loop Extender**,
-**Mantras**, **Models** and **Settings**. Shortcuts: `Ctrl+1` to `Ctrl+5` switch pages, and
+The window has six pages on the left: **Soundscapes**, **Loop Extender**,
+**Mantras**, **Voices**, **Models** and **Settings**. Shortcuts: `Ctrl+1` to `Ctrl+6` switch pages, and
 `Ctrl+L` shows or hides the log at the bottom.
 
 The status bar at the bottom shows what is running, which AI model is loaded,
@@ -91,11 +91,12 @@ works offline.
    Thirukkural 1), or paste your own verse in Devanagari or Tamil script. End
    each half-line with । and each verse with ॥; the line under the text shows
    what was found ("2 half-lines, 1 verse").
-2. **Language:** Sanskrit, Tamil or Hindi. **Engine:** Indic Parler-TTS (the
-   only one with Sanskrit) or IndicF5 (Tamil and Hindi, a more natural voice).
-   **Voice:** Parler's speakers (Aryan for Sanskrit, Jaya or Kavitha for Tamil,
-   Divya, Rohit, Aman or Rani for Hindi), or an IndicF5 voice clip.
-   **Style** (Parler): Calm, Chant (deepest and slowest), Expressive or Clear.
+2. **Language:** Sanskrit, Tamil or Hindi. **Voice profile:** your own voices
+   from the Voices page first (marked "yours"), then the built-in ones:
+   Parler's speakers in four styles (Aryan for Sanskrit, Jaya or Kavitha for
+   Tamil, Divya, Rohit, Aman or Rani for Hindi; Calm, Chant, Expressive, Clear)
+   and IndicF5's copied voices (Tamil and Hindi, a more natural voice). Picking
+   a profile also sets its speed. **Voices...** opens the Voices page.
 3. **Speak each verse in one go** gives a more natural melody; the pauses at
    each danda (0.6 s) and double danda (1.2 s) can be changed.
 4. Press **Preview one round**. The first time, the voice takes up to a minute
@@ -114,15 +115,54 @@ works offline.
    an MP4 video** for YouTube.
 8. Press **Build track**. After a preview, the build reuses that round, so it
    needs no AI: a 108-round Gayatri with a soundscape and MP4 (about 23
-   minutes) takes about two and a half minutes. Changing the verse, voice,
-   style or pauses (or the speed, for IndicF5) needs a new take, which Build
+   minutes) takes about two and a half minutes. Changing the verse, voice
+   profile or pauses (or the speed, for IndicF5) needs a new take, which Build
    makes by itself.
 
 Every round is the same take, repeated exactly, so round 108 sounds like round
 1. If a word comes out wrong, see "Pronunciation fixes" in
 [MODELS.md](MODELS.md).
 
-## 4. Models
+## 4. Voices
+
+![Voices page](images/voices.png)
+
+A voice profile is a named voice for the Mantras page. The built-in speakers
+and styles are listed first; they cannot be changed, but **Make a copy** starts
+your own profile from one. **Show** filters the list by language.
+
+**A Parler voice in your own words.** Press **New Parler voice**, pick the
+**Language** and **Speaker**, and either keep a **Style** or write the
+**Description** yourself, for example "{speaker} chants very slowly in a deep
+voice, like a priest in a stone temple hall". `{speaker}` becomes the
+speaker's name. Pace words such as "very slowly" matter most. Set a **Speed**,
+press **Try it** to hear one line, then **Save**.
+
+![A copied voice](images/voices_copied.png)
+
+**Your own voice (IndicF5).** Press **New copied voice**, then:
+
+1. **Import clip...** (WAV, MP3 or FLAC) or **Record** with the laptop
+   microphone: a 3-2-1 countdown, then up to 15 s with a level meter. Press
+   **Stop** when you are done. Read one verse clearly in a quiet room, close to
+   the microphone.
+2. The app trims the silence at both ends and checks the clip. It must be 6 to
+   15 s long, not clipped, and not too quiet; each problem says what to change
+   ("Too quiet: move closer to the microphone"). Background noise is a warning,
+   because IndicF5 copies the noise too.
+3. Type **exactly what is said** in the clip, in its own script. IndicF5 copies
+   the voice from the clip and its words together.
+4. Tick **This is my voice, or I have the speaker's permission to copy it**.
+   Nothing can be tried or saved without it, as IndicF5's terms require.
+5. **Try it** speaks a test line in the new voice (nothing is saved yet), then
+   **Save**.
+
+A copied voice can speak Sanskrit, Tamil and Hindi, whatever the clip's
+language. Profiles live in `models\custom\voices\` (`profiles.json`, plus a
+`.wav` and `.txt` per copied voice), so the folder can be copied to another PC.
+**Delete...** moves a copied voice's clip and text to the Recycle Bin.
+
+## 5. Models
 
 ![Models page](images/models.png)
 
@@ -149,7 +189,7 @@ temporary files**) and the free disk space. If models sit in the default
 Hugging Face cache in your user profile, **Move into the models folder** moves
 them, so nothing is downloaded twice.
 
-## 5. Settings
+## 6. Settings
 
 ![Settings page](images/settings.png)
 

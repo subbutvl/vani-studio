@@ -55,8 +55,14 @@ class ParlerTtsEngine(HelperTtsEngine):
         if req.voice and req.voice not in every:
             raise ValueError(f"Unknown Parler voice {req.voice!r}. Voices: "
                              + "; ".join(f"{k}: {', '.join(v)}" for k, v in SPEAKERS.items()))
-        describe("x", req.style)  # raises for an unknown style
+        if req.description:
+            if len(req.description) > 600:
+                raise ValueError("The Parler description is too long (keep it under 600 letters).")
+        else:
+            describe("x", req.style)  # raises for an unknown style
 
     def build_request(self, req: TtsRequest) -> dict:
         speaker = req.voice or self.default_voice(req.lang)
+        if req.description:  # a voice profile's own words; {speaker} is filled in
+            return {"description": req.description.replace("{speaker}", speaker), "voice": speaker}
         return {"description": describe(speaker, req.style), "voice": speaker}

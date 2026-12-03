@@ -45,6 +45,8 @@ class ReciteOptions:
     pause_double_s: float = PAUSE_S["double"]
     out_dir: Path | None = None
     name: str | None = None
+    description: str | None = None  # Parler: a voice profile's own words
+    profile: str | None = None      # voice profile id (names the takes)
 
 
 @dataclass
@@ -79,7 +81,10 @@ def file_stem(text: str) -> str:
 def take_name(stem: str, opts: ReciteOptions, seed: int) -> str:
     """Parler takes carry their style, IndicF5 takes their voice, so different
     takes with the same seed never overwrite each other."""
-    extra = opts.style if opts.engine == "indic-parler-tts" else (opts.voice or "default")
+    if opts.profile:
+        extra = opts.profile
+    else:
+        extra = opts.style if opts.engine == "indic-parler-tts" else (opts.voice or "default")
     return f"{stem}_{opts.engine}_{opts.lang}_{file_stem(extra)}_s{seed}"
 
 
@@ -126,7 +131,7 @@ def recite(opts: ReciteOptions, engine, progress: ProgressFn = no_progress,
     base_seed = pick_seed(opts.seed)
     total = opts.takes * len(parts)
     result = ReciteResult([], [], [], warning, {"engine": opts.engine, "lang": opts.lang, "voice": opts.voice,
-                                                 "style": opts.style, "units": len(parts),
+                                                 "style": opts.style, "profile": opts.profile, "units": len(parts),
                                                  "whole_verse": opts.whole_verse})
     start = time.monotonic()
     for take in range(opts.takes):
@@ -136,7 +141,8 @@ def recite(opts: ReciteOptions, engine, progress: ProgressFn = no_progress,
             cancel.check()
             done = take * len(parts) + i
             progress(int(done / total * 95), f"Take {take + 1}: line {i + 1} of {len(parts)}")
-            res = engine.synthesize(TtsRequest(part.text, opts.lang, opts.voice, opts.style, seed + i, opts.speed),
+            res = engine.synthesize(TtsRequest(part.text, opts.lang, opts.voice, opts.style, seed + i, opts.speed,
+                                               opts.description),
                                     cancel=cancel)
             audio, _ = sf.read(res.wav_path, dtype="float32", always_2d=True)
             if audio.shape[1] == 1:
@@ -159,9 +165,10 @@ def recite(opts: ReciteOptions, engine, progress: ProgressFn = no_progress,
 
 def recite_cli(text_arg: str, lang: str, engine_id: str | None = None, voice: str | None = None,
                style: str = "calm", seed: int | None = None, takes: int = 1,
-               whole_verse: bool = False, speed: float = 1.0, repeats: int = 1, gap: float = 2.0,
+               whole_verse: bool = False, speed: float | None = None, repeats: int = 1, gap: float = 2.0,
                bed: Path | None = None, bed_db: float = -22.0, cover: Path | None = None,
-               title: str | None = None, mp4: bool = False, out_format: str = "mp3") -> int:
+               title: str | None = None, mp4: bool = False, out_format: str = "mp3",
+               profile: str | None = None) -> int:
     from vani.core import config  # noqa: PLC0415
     from vani.core.logging_setup import friendly_error, setup_logging  # noqa: PLC0415
     from vani.core.model_manager import get_model_manager  # noqa: PLC0415
@@ -170,6 +177,20 @@ def recite_cli(text_arg: str, lang: str, engine_id: str | None = None, voice: st
     setup_logging()
     config.apply_cache_env()
     pronounce.write_example()
+    description = None
+    if profile:
+        from vani.voice import profiles as vp  # noqa: PLC0415
+
+        try:
+            prof = vp.find(profile, lang)
+        except KeyError as exc:
+            print(exc.args[0])
+            return 2
+        engine_id, description = prof.engine, prof.tts_fields()["description"]
+        voice, style = prof.tts_fields()["voice"], prof.tts_fields()["style"]
+        speed = prof.speed if speed is None else speed
+        profile = prof.id
+    speed = 1.0 if speed is None else speed
     engine_id = engine_id or "indic-parler-tts"
     if engine_id not in TTS_ENGINES:
         print(f"--recite works with {', '.join(TTS_ENGINES)}, not {engine_id!r}.")
@@ -185,7 +206,8 @@ def recite_cli(text_arg: str, lang: str, engine_id: str | None = None, voice: st
     text, name = resolve_text(text_arg)
     # IndicF5 can speak slower itself (more natural); Parler's take is stretched afterwards.
     voice_speed, track_speed = (speed, 1.0) if engine_id == "indicf5" else (1.0, speed)
-    opts = ReciteOptions(text, lang, engine_id, voice, style, seed, takes, whole_verse, voice_speed, name=name)
+    opts = ReciteOptions(text, lang, engine_id, voice, style, seed, takes, whole_verse, voice_speed, name=name,
+                         description=description, profile=profile)
     track = None
     if takes == 1:
         track = RecitationSpec(Path("."), track_speed, repeats, gap, Path(bed) if bed else None, bed_db,
@@ -198,7 +220,8 @@ def recite_cli(text_arg: str, lang: str, engine_id: str | None = None, voice: st
     elif repeats > 1 or bed or mp4:
         print("Note: with several takes only the takes are saved. Pick one, then run again with its --seed.")
     print(f"Reciting {len(units(text, lang, whole_verse))} piece(s) in {indic.LANGS[lang]} with {engine_id}"
-          f" ({'whole verses' if whole_verse else 'half-lines'}, style {style}, {takes} take(s)).")
+          f" ({'whole verses' if whole_verse else 'half-lines'}, "
+          + (f"profile {profile}" if profile else f"style {style}") + f", {takes} take(s)).")
     mm = get_model_manager()
     t0 = time.monotonic()
     try:
