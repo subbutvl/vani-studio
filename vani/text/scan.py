@@ -229,7 +229,7 @@ def _legacy_warnings(text: str, lang: str):
     out = []
     for m in _PARA.finditer(text):
         para = m.group()
-        if not legacy_tamil.candidates(para):
+        if _NO_TEXT.fullmatch(para.strip()) or not legacy_tamil.candidates(_NO_TEXT.sub(" ", para)):
             continue
         try:
             fix, enc = legacy_tamil.convert(para)
