@@ -773,7 +773,7 @@ def extract_pdf(path: str | Path, pages: tuple[int, int] | None = None,
                      f"{_ranges(ocr)}. They need OCR.")
     progress(100, f"{len(parts)} part{'s' if len(parts) != 1 else ''}")
     title = (meta.get("Title") or "").strip()
-    if not title or re.match(r"(?i)microsoft (word|powerpoint)|untitled|\S+\.(docx?|odt|rtf|txt)$", title):
+    if not title or re.match(r"(?i)microsoft (word|powerpoint)|untitled|\S+\.(docx?|odt|rtf|txt|html?|xhtml)$", title):
         title = path.stem  # "Microsoft Word - pm0001forpdf" is the tool, not the book
     return Extracted("pdf", title, (meta.get("Author") or "").strip(), guess_lang(" ".join(sample)), parts, notes, count)
 

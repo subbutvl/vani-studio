@@ -20,6 +20,9 @@ dependencies = [
     # EbookLib: both are AGPL, which would bind the whole app.
     "pypdfium2>=5.15,<6",
     "beautifulsoup4>=4.13,<5",
+    "num2words>=0.5.14,<0.6",
+    "indic-numtowords>=1.1,<2",
+    "open-tamil>=1.1,<2",
 ]
 
 [project.optional-dependencies]

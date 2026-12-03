@@ -77,6 +77,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--chapters", help="with --extract (EPUB): chapters by number, such as 3-5 or 1,4")
     parser.add_argument("--book-lang", choices=["en", "ta", "hi", "sa"],
                         help="with --extract: the book's language (default: from the book)")
+    parser.add_argument("--scan", metavar="BOOK_FOLDER", type=Path,
+                        help="list a book's warnings (numbers, symbols, other scripts...) by line")
+    parser.add_argument("--chapter", help="with --scan: one chapter, by number or id")
+    parser.add_argument("--clean", action="store_true",
+                        help="with --scan: clean chapters that are still as extracted first")
     parser.add_argument("--voice-helper", action="store_true", help=argparse.SUPPRESS)  # internal
     parser.add_argument("--seconds", type=float, default=20, help="clip length, 5-30 (with --generate)")
     parser.add_argument("--variations", type=int, default=1, help="1-3 (with --generate)")
@@ -137,6 +142,11 @@ def main(argv: list[str] | None = None) -> int:
         from vani.books.project import extract_cli  # noqa: PLC0415
 
         return extract_cli(str(args.extract), args.pages, args.chapters, args.book_lang, args.title)
+
+    if args.scan:
+        from vani.books.review import scan_cli  # noqa: PLC0415
+
+        return scan_cli(args.scan, args.chapter, args.clean)
 
     if args.hf_login:
         from vani.models.catalog import hf_login_main  # noqa: PLC0415

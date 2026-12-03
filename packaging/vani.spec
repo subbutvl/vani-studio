@@ -79,7 +79,13 @@ datas += collect_data_files("kernels")  # python_depends.json, read when diffuse
 # Phase 4 books: pdfium.dll and the version.json files pypdfium2 reads at import time.
 datas += collect_data_files("pypdfium2_raw") + collect_data_files("pypdfium2")
 binaries = collect_dynamic_libs("pypdfium2_raw")
-hidden += ["vani.books.extract", "vani.books.project"]
+hidden += ["vani.books.extract", "vani.books.project", "vani.books.review"]
+# P4-2 cleaner and scanner: indic-numtowords reads its word lists (tam/, hin/, san/... data) at
+# import; open-tamil's old-font converters live in tamil.txt2unicode.
+datas += collect_data_files("indic_numtowords")
+hidden += collect_submodules("indic_numtowords") + collect_submodules("tamil.txt2unicode")
+hidden += collect_submodules("num2words")
+hidden += ["vani.text.numbers", "vani.text.legacy_tamil", "vani.text.clean", "vani.text.scan", "vani.text.ai_prompt"]
 
 a = Analysis(
     [str(REPO / "packaging" / "launcher.py")],
