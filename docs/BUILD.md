@@ -135,4 +135,4 @@ the build and puts them back afterwards. If a build fails, they wait safely in
 - `python -m vani.tools.e2e_gui` runs the full flow through the real window on
   the GPU (Rain preset, 20 s clip, 60-minute MP3 and MP4);
   `VaniStudioCLI.exe --e2e` runs the same check with the built app.
-- `scripts\make_icon.py` redraws `assets\icons\vani.ico` from the theme colours.
+- `scripts\make_icon.py` makes `assets\icons\vani.ico` and `vani.png` from the artwork in `assets\icons\vani_source.png`. To change the icon, replace that file, run the script, and rebuild.
