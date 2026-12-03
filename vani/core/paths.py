@@ -126,6 +126,34 @@ def ffmpeg_exe() -> Path:
     )
 
 
+def ffprobe_exe() -> Path:
+    """ffprobe beside the ffmpeg that ffmpeg_exe() found, else on PATH."""
+    name = "ffprobe.exe" if os.name == "nt" else "ffprobe"
+    sibling = ffmpeg_exe().with_name(name)
+    if sibling.is_file():
+        return sibling
+    found = shutil.which("ffprobe")
+    if found:
+        return Path(found)
+    raise FfmpegMissingError(
+        "ffprobe not found. Put ffprobe.exe next to ffmpeg.exe in the bin folder (docs/SETUP.md, step 6)."
+    )
+
+
+def fonts_dir() -> Path:
+    """assets/fonts beside the app (the build script copies the fonts next to the .exe)."""
+    return app_root() / "assets" / "fonts"
+
+
+def job_temp_dir(job_id: str) -> Path:
+    """temp/<job_id>/, created if missing. Deleted by storage.purge_job_temp()."""
+    if not job_id or any(c in job_id for c in "\\/:") or job_id in (".", ".."):
+        raise ValueError(f"Bad job id: {job_id!r}")
+    path = runtime_dir("temp") / job_id
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def default_hf_cache() -> Path:
     """Where Hugging Face would put models if HF_HOME were not set (a duplicate to warn about)."""
     return Path.home() / ".cache" / "huggingface"

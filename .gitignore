@@ -13,6 +13,34 @@ config.json
 bin/*.exe
 bin/*.dll
 
+# Fonts: keep your whole downloaded library on disk, but Git stores only the
+# files the app loads (listed in vani/ui/theme.py FONT_FILES) and their licences.
+assets/fonts/**
+!assets/fonts/**/
+!assets/fonts/README.md
+!assets/fonts/Fraunces/OFL.txt
+!assets/fonts/Fraunces/static/Fraunces_72pt-Regular.ttf
+!assets/fonts/Fraunces/static/Fraunces_72pt-SemiBold.ttf
+!assets/fonts/Plus_Jakarta_Sans/OFL.txt
+!assets/fonts/Plus_Jakarta_Sans/static/PlusJakartaSans-Regular.ttf
+!assets/fonts/Plus_Jakarta_Sans/static/PlusJakartaSans-Medium.ttf
+!assets/fonts/Plus_Jakarta_Sans/static/PlusJakartaSans-SemiBold.ttf
+!assets/fonts/Noto_Serif_Tamil/OFL.txt
+!assets/fonts/Noto_Serif_Tamil/static/NotoSerifTamil-Regular.ttf
+!assets/fonts/Noto_Serif_Tamil/static/NotoSerifTamil-Medium.ttf
+!assets/fonts/Noto_Serif_Tamil/static/NotoSerifTamil-SemiBold.ttf
+!assets/fonts/Noto_Serif_Devanagari/OFL.txt
+!assets/fonts/Noto_Serif_Devanagari/static/NotoSerifDevanagari-Regular.ttf
+!assets/fonts/Noto_Serif_Devanagari/static/NotoSerifDevanagari-Medium.ttf
+!assets/fonts/Noto_Serif_Devanagari/static/NotoSerifDevanagari-SemiBold.ttf
+!assets/fonts/JetBrains_Mono/OFL.txt
+!assets/fonts/JetBrains_Mono/static/JetBrainsMono-Regular.ttf
+!assets/fonts/JetBrains_Mono/static/JetBrainsMono-Medium.ttf
+!assets/fonts/Inter/OFL.txt
+!assets/fonts/Inter/static/Inter_18pt-Regular.ttf
+!assets/fonts/Inter/static/Inter_18pt-Medium.ttf
+!assets/fonts/Inter/static/Inter_18pt-SemiBold.ttf
+
 # PyInstaller output and its temp files
 dist/
 build/

@@ -17,107 +17,180 @@ Plan and the PRD.
 - The `.exe` (PyInstaller onedir, ~3 GB with torch) never contains model weights.
 - No colour or font is hard-coded in a widget; use `vani.ui.theme`.
 
-## 1.1 Paths, config, logging — PR 0 (partial), completed in PR 1
+## 1.1 Paths, config, logging — Frozen (PR 0 + PR 1)
 
 Files: `vani/core/paths.py`, `vani/core/config.py`, `vani/core/logging_setup.py`,
-`vani/core/selftest.py`. Stdlib only.
-
-**Frozen (shipped in PR 0):**
+`vani/core/selftest.py`, `vani/core/cancel.py`. Stdlib only.
 
 ```python
 # paths.py
 def is_frozen() -> bool
 def app_root() -> Path            # dirname(sys.executable) if frozen, else repo root
 def config_path() -> Path         # <app_root>/config.json
-def models_dir() -> Path          # config.json "models_dir" (abs or relative to app_root), default <app_root>/models
-def hf_home() -> Path             # models_dir()/hf     -> HF_HOME (hub cache in hf/hub)
-def torch_home() -> Path          # models_dir()/torch  -> TORCH_HOME
-def custom_models_dir() -> Path   # models_dir()/custom (BYOM)
-def registry_path() -> Path       # models_dir()/models_registry.json
+def models_dir() -> Path          # config "models_dir" (abs or relative to app_root), default <app_root>/models
+def hf_home() / torch_home() / custom_models_dir() / registry_path() -> Path
 RUNTIME_DIRS = ("soundscapes", "outputs", "temp", "logs", "bin")
 def runtime_dir(name) -> Path     # outputs/temp may be overridden by config "outputs_dir"/"temp_dir"
-def all_dirs() -> dict[str, Path]
-def ensure_dirs() -> None         # creates missing folders, never deletes
-def ffmpeg_exe() -> Path          # bin/ffmpeg.exe, else PATH, else FfmpegMissingError
+def all_dirs() -> dict[str, Path]; def ensure_dirs() -> None
+def ffmpeg_exe() -> Path; def ffprobe_exe() -> Path   # bin/ first, then PATH, else FfmpegMissingError
+def fonts_dir() -> Path           # <app_root>/assets/fonts
+def job_temp_dir(job_id) -> Path  # temp/<job_id>/, created; rejects ids with / \ : or ..
 def default_hf_cache() -> Path    # ~/.cache/huggingface, for the duplicate-cache warning
 
 # config.py
-def apply_cache_env(offline: bool | None = None) -> dict[str, str]
-    # sets HF_HOME, HF_HUB_CACHE, TORCH_HOME (+ HF_HUB_OFFLINE=1 when offline)
-
-# selftest.py
-def run(out=print) -> int         # 0 = passed; [OK]/[WARN]/[FAIL] lines; never loads a model
-```
-
-**Planned for PR 1:**
-
-```python
 @dataclass
 class AppConfig:
     models_dir: Path; outputs_dir: Path; temp_dir: Path
     vram_limit_gb: float = 5.5; default_sample_rate: int = 44100
     auto_purge_temp: bool = True; offline: bool = False
-def load_config() -> AppConfig    # config.json beside the exe, defaults if absent
-def save_config(cfg: AppConfig) -> None
-# logging_setup.py: rotating logs/vani.log; plain-English message + "Copy details"
+def load_config() -> AppConfig    # defaults for anything missing or invalid
+def save_config(cfg) -> Path      # atomic write; keeps unknown keys; in-app folders stored relative
+def apply_cache_env(offline: bool | None = None) -> dict[str, str]
+    # HF_HOME, HF_HUB_CACHE, TORCH_HOME (+ HF_HUB_OFFLINE=1); None reads config "offline"
+
+# logging_setup.py
+def setup_logging(level=INFO, console=True) -> Path   # logs/vani.log, 1 MB x 5
+def friendly_error(exc) -> tuple[str, str]            # (plain-English message, traceback)
+
+# cancel.py  (no Qt; shared by engines, audio tools and workers)
+class JobCancelled(Exception)
+class CancelToken: cancel(); pause(); resume(); is_cancelled; is_paused; wait_if_paused(); check()
+    # check(): block while paused, raise JobCancelled if cancelled — the safe point
+ProgressFn = (percent: int, label: str = "") -> None;  no_progress;  scaled(progress, start, end)
+
+# selftest.py
+def run(out=print) -> int         # 0 = passed; FFmpeg/ffprobe missing is FAIL; fonts/CUDA are WARN
 ```
 
-Tests: `tests/test_paths.py`, `tests/test_scaffold.py`.
+Tests: `tests/test_paths.py`, `tests/test_config.py`, `tests/test_scaffold.py`.
 
-## 1.2 BaseEngine, registry, ModelManager — Stub (PR 1)
+## 1.2 BaseEngine, registry, ModelManager — Frozen (PR 1)
 
 Files: `vani/engines/base_engine.py`, `vani/engines/registry.py`,
-`vani/core/model_manager.py`. Deps: torch (lazy), psutil.
+`vani/core/model_manager.py`. torch is never imported here; ModelManager only
+uses it if an engine already imported it (or the `--vram` CLI asks).
 
 ```python
+@dataclass(frozen=True)
+class EngineSpec: id; class_path  # "module:Class"; domain="soundscape"; source=None; local_path=None; display_name=None
 @dataclass
-class EngineMetadata: id: str; display_name: str; domain: str  # "soundscape" | "tts"
-    sample_rate: int; max_seconds: float; est_vram_gb: float; license: str
+class EngineMetadata: id; display_name; domain; sample_rate; max_seconds; est_vram_gb; license
 @dataclass
-class GenerationRequest: prompt: str; seconds: float; variations: int = 1
-    seed: int | None = None; negative_prompt: str = "Low quality."; steps: int | None = None
+class GenerationRequest: prompt; seconds; variations=1; seed=None; negative_prompt="Low quality."; steps=None
 @dataclass
-class GenerationResult: wav_paths: list[Path]; sample_rate: int; seconds: float; meta: dict
+class GenerationResult: wav_paths: list[Path]; sample_rate; seconds; meta: dict
 class BaseEngine(ABC):
-    def load(self, device: str = "cuda", dtype: str = "float16") -> None
+    def __init__(self, spec: EngineSpec)
+    is_loaded: bool  # property, backed by self._loaded
+    def get_metadata(self) -> EngineMetadata        # must work without loading
+    def load(self, device="cuda", dtype="float16") -> None
     def synthesize(self, req, progress, cancel) -> GenerationResult
     def unload(self) -> None
-    def get_metadata(self) -> EngineMetadata
-    is_loaded: bool  # property
+    def validate(self, req) -> None                 # prompt, 0 < seconds <= max_seconds, 1-3 variations
 
-def list_engines() -> list[EngineMetadata]       # built-ins + models_registry.json
-def create_engine(engine_id: str) -> BaseEngine  # imports "module:Class"
+# registry.py
+BUILTIN_SPECS = audioldm2-base, audioldm2-music, musicgen-small
+def list_specs() -> list[EngineSpec]   # built-ins, then models/models_registry.json, then register()ed
+def get_spec(id) -> EngineSpec; def create_engine(id) -> BaseEngine   # EngineNotAvailable on failure
+def register(spec) / unregister(id)
 
-class ModelManager:  # process-wide singleton, threading.Lock
-    def acquire(self, engine_id: str) -> BaseEngine  # unloads current first, checks free VRAM
-    def release_all(self) -> None   # del, gc.collect(), torch.cuda.empty_cache(), ipc_collect()
+# model_manager.py
+class InsufficientVramError(RuntimeError)
+@dataclass class VramStatus: available; device_name; total_gb; free_gb; used_gb; peak_gb
+class ModelManager(vram_limit_gb=5.5):   # threading.RLock
+    def acquire(self, engine_id, device=None) -> BaseEngine
+        # same id loaded -> reuse; else release_all(), refuse if est_vram_gb > limit or > free VRAM, load
+    def release_all(self) -> None        # unload, del, gc.collect(), empty_cache(), ipc_collect()
     def vram_status(self) -> VramStatus
     current_engine_id: str | None
+def get_model_manager() -> ModelManager  # process-wide, limit from config
+# CLI: python -m vani.core.model_manager --vram | --list
 ```
 
-Registry entry (`models/models_registry.json`; Git tracks only
+Registry file entry (`models/models_registry.json`; Git tracks only
 `models/models_registry.example.json`):
-`{"id", "class": "module:Class", "source": "<hf repo id>|null", "local_path": "custom/<folder>|null", "domain"}`.
+`{"id", "class": "module:Class", "source": "<hf repo id>|null", "local_path": "custom/<folder>|null", "domain", "display_name"?}`.
+An entry with a built-in's id replaces it. A broken file is logged and ignored.
 
-## 1.3 QThread worker framework — Stub (PR 1)
+Tests: `tests/test_model_manager.py` (CPU FakeEngine; real VRAM checks are PR 2's `gpu` tests).
 
-File: `vani/core/workers.py`. `CancelToken` (cancel, pause, resume,
-is_cancelled, wait_if_paused), `JobSignals` (progress(int, str), log(str),
-finished(object), failed(str), cancelled()), `Job`, `JobRunner` (one GPU job at
-a time; submit/cancel/pause/resume). Pause at safe points only.
+## 1.3 QThread worker framework — Frozen (PR 1)
 
-## 1.4 FFmpeg tools + loop extender — Stub (PR 1)
+File: `vani/core/workers.py`. Deps: PySide6.
 
-Files: `vani/audio/ffmpeg_tools.py`, `vani/audio/loop_extender.py`.
-`run_ffmpeg` (progress via `-progress pipe:1`, kill on cancel), `probe_duration`,
-`loudnorm_two_pass` (−16 LUFS, −1.5 dBTP, LRA 11), `resample`;
-`LoopSpec` (sources, target_minutes ≤ 120, crossfade_s 3, shuffle, seed,
-fade_in_s 5, fade_out_s 10, out_format), `make_seamless_tile`, `extend_loop`.
+```python
+class JobSignals(QObject):
+    progress = Signal(int, str); log = Signal(str); finished = Signal(object)
+    failed = Signal(str)  # traceback text; cancelled = Signal(); done = Signal(str)  # job id, always last
+class Progress:  __call__(percent, label=""); log(text)
+class Job: id; name; gpu; signals; cancel_token; state  # queued|running|finished|failed|cancelled; result; error
+class JobRunner(QObject):
+    job_started = Signal(str); job_done = Signal(str)
+    def submit(self, fn, name="job", gpu=False) -> Job   # fn(progress: Progress, cancel: CancelToken)
+    def cancel(job_id); pause(job_id); resume(job_id); cancel_all(); get(job_id); running()
+```
 
-## 1.5 Cover art + MP3/MP4 packaging — Stub (PR 1)
+One QThread per job; signals reach the UI thread queued. At most one GPU job
+runs; later GPU jobs wait in order. Pause and cancel take effect at the job's
+next `cancel.check()`; FFmpeg subprocesses are killed at once on cancel.
 
-File: `vani/audio/packaging.py`. Square-crop cover, ID3v2.4 tags + APIC,
-`export_still_mp4` (1080p, `-loop 1 -tune stillimage`, AAC 192k, `-shortest`).
+Tests: `tests/test_workers.py` (pytest-qt): progress on the main thread, pause
+holds, cancel < 1 s (also while paused), exceptions emit `failed`, GPU jobs serialised.
+
+## 1.4 FFmpeg tools + loop extender — Frozen (PR 1)
+
+Files: `vani/audio/ffmpeg_tools.py`, `vani/audio/loop_extender.py`. Deps: numpy, soundfile, FFmpeg.
+
+```python
+# ffmpeg_tools.py
+class FfmpegError(RuntimeError)   # message + last 15 lines of FFmpeg's stderr
+def run_ffmpeg(args, progress=no_progress, cancel=None, duration_s=None, label="FFmpeg") -> str  # stderr
+def probe(path) -> dict; def probe_duration(path) -> float
+def resample(src, dst, sr=44100, channels=2, cancel=None) -> Path
+def loudnorm_measure(src, I=-16, TP=-1.5, LRA=11, cancel=None) -> dict
+def loudnorm_filter(measured, I=-16, TP=-1.5, LRA=11) -> str        # second-pass filter, linear=true
+def loudnorm_two_pass(src, dst, I=-16, TP=-1.5, LRA=11, progress, cancel) -> dict
+def codec_args(dst, mp3_kbps=192) -> list[str]                       # by extension: mp3/flac/wav/m4a
+
+# loop_extender.py
+@dataclass
+class LoopSpec: sources; target_minutes  # <= 120
+    crossfade_s=3.0  # 1-10; shuffle=True; seed=None; fade_in_s=5.0; fade_out_s=10.0
+    out_format="mp3"; loudness_lufs=-16.0; true_peak_db=-1.5
+def make_seamless_tile(audio, sr, crossfade_s) -> ndarray   # equal-power tail-into-head fold
+def crossfade_join(a, b, sr, crossfade_s) -> ndarray        # equal-power join
+def tile_order(count, length, shuffle, rng) -> list[int]    # no back-to-back repeats
+def build_chunk(spec, work, progress, cancel) -> Path       # seamless ~5 min WAV
+def extend_loop(spec, dst, progress, cancel, job_id=None, keep_temp=False) -> Path
+# CLI: python -m vani.audio.loop_extender clip.wav [more.wav] --minutes 60 [--cover c.png --title T --mp4]
+```
+
+Pipeline: clips -> 44.1 kHz stereo -> seamless tiles -> shuffled equal-power
+joins -> seamless ~5 min chunk -> loudnorm measured on the chunk -> FFmpeg
+`-stream_loop` to the target with afade in/out, loudnorm (linear) and a
+-1.5 dB limiter -> `<name>.partial.<ext>` renamed to the output only on
+success. Temp files in `temp/<job_id>/` are always removed. Measured: 60 min
+MP3 in ~65 s on the target laptop.
+
+Tests (`tests/test_audio.py`): 2-min output within ±0.5 s, no sample above
+−1 dBFS, no 0.5 s RMS window more than 1.5 dB under the median; −16 LUFS ±1.5;
+two clips to MP3; cancel leaves no partial file or temp folder.
+
+## 1.5 Cover art + MP3/MP4 packaging — Frozen (PR 1)
+
+File: `vani/audio/packaging.py`. Deps: mutagen, Pillow, FFmpeg.
+
+```python
+def prepare_cover(src, dst, size=1400) -> Path   # EXIF-rotate, centre-crop square, JPEG q90
+def tag_mp3(path, title, artist="Vani Studio", album="Vani Studio Soundscapes", cover=None) -> None
+    # ID3v2.4 TIT2/TPE1/TALB + APIC type 3 (front cover), image/jpeg
+def export_still_mp4(audio, cover, dst, progress, cancel) -> Path
+    # 1920x1080, cover scaled + padded with bg.window, libx264 -tune stillimage at 1 fps, AAC 192k
+# CLI: python -m vani.audio.packaging out.mp3 --cover c.png --title T [--mp4]
+```
+
+Helper for testing without AI: `python -m vani.tools.make_test_audio`
+(writes `soundscapes/test_rain.wav` and `soundscapes/test_cover.png`).
 
 ## 1.6 AudioLDM 2 + MusicGen engines — Stub (PR 2)
 
@@ -126,20 +199,31 @@ Ids `audioldm2-base` (cvssp/audioldm2), `audioldm2-music` (cvssp/audioldm2-music
 `musicgen-small` (facebook/musicgen-small). `max_seconds = 30`, default 20 s.
 Output 44.1 kHz stereo WAVs in `temp/<job_id>/`. GPU tests use `@pytest.mark.gpu`.
 
-## 1.7 Storage & cache manager + model download — Stub (PR 1 / PR 2)
+## 1.7 Storage & cache manager — Frozen (PR 1); model download in PR 2
 
-Files: `vani/audio/storage.py` (PR 1), `vani/tools/download_models.py` (PR 2).
-`scan_models`, `delete_model`, `temp_usage`, `purge_job_temp` (only after the
-output is verified), `disk_free`; `python -m vani.tools.download_models` fills
-only `models/hf`, skips models already present.
+Files: `vani/audio/storage.py` (PR 1), `vani/tools/download_models.py` (PR 2). Stdlib only.
+
+```python
+@dataclass class CacheEntry: repo_id; kind  # "hf" | "custom"; path; size_bytes
+def scan_models() -> list[CacheEntry]       # models/hf/hub/models--*  and  models/custom/*
+def delete_model(repo_id) -> int            # bytes freed; refuses paths outside the models folder
+def temp_usage() -> int; def disk_free(path=None) -> int; def dir_size(path) -> int
+def purge_job_temp(job_id, verified_output, verify=probe ok) -> int
+    # raises (keeps temp) if the output is missing, empty or unreadable
+def report() -> str
+# CLI: python -m vani.audio.storage --report | --delete REPO_ID
+```
+
+`python -m vani.tools.download_models` (PR 2) fills only `models/hf` and skips
+models already present.
 
 ## 1.8 Dark shell + main window — PR 0 (tokens), PR 3
 
 Files: `vani/app.py`, `vani/ui/theme.py`, `vani/ui/main_window.py`.
 
 - `app.py` (PR 0): `--selftest`, `--version`. PR 3 adds the window and `--smoke`.
-- `theme.py` (PR 0): `Palette` dataclass, `PALETTE`, `RADIUS_PX = 4`,
-  `PROGRESS_RADIUS_PX = 2`, `BORDER_PX = 1`. PR 3 adds `load_fonts()` and
+- `theme.py` (PR 0/1): `Palette` dataclass, `PALETTE`, `RADIUS_PX = 4`,
+  `PROGRESS_RADIUS_PX = 2`, `BORDER_PX = 1`, `FONT_FILES` (the 16 fonts kept in Git). PR 3 adds `load_fonts()` and
   `apply_dark(app)` (Fusion + QPalette + generated QSS).
 
 Olive Garden tokens: bg.editor `#1F2218`, bg.window `#2C3022`, bg.surface
@@ -158,5 +242,6 @@ Files: `packaging/vani.spec`, `packaging/launcher.py`, `scripts/build_exe.ps1`.
 Onedir, name `VaniStudio`. Excludes tkinter, matplotlib, test packages,
 QtWebEngine, Qt3D, QtQuick/QML. `datas` never includes `models/`. Post-build
 writes `dist/VaniStudio/config.json` (`models_dir` → repo `models/`), creates
-runtime folders, copies `bin/ffmpeg.exe` + `ffprobe.exe`, runs `--selftest`.
+runtime folders, copies `bin/ffmpeg.exe` + `ffprobe.exe` and the `FONT_FILES`
+(+ OFL licences) to `assets/fonts/`, runs `--selftest`.
 PR 0 builds a console app; PR 3 switches to windowed and adds `--smoke`.

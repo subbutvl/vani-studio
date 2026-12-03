@@ -59,9 +59,17 @@ def run(out: Callable[[str], None] = print) -> int:
 
     try:
         line(OK, "FFmpeg", str(paths.ffmpeg_exe()))
+        line(OK, "ffprobe", str(paths.ffprobe_exe()))
     except paths.FfmpegMissingError as exc:
-        # Required from PR 1 on; a warning until then.
-        line(WARN, "FFmpeg", str(exc))
+        line(FAIL, "FFmpeg", str(exc))  # required: the loop extender and exports need it
+
+    from vani.ui.theme import FONT_FILES  # noqa: PLC0415  (pure data, no Qt)
+
+    fonts = paths.fonts_dir()
+    missing = [f for f in FONT_FILES if not (fonts / f).is_file()]
+    line(WARN if missing else OK, "Fonts",
+         f"{len(FONT_FILES) - len(missing)} of {len(FONT_FILES)} found in {fonts}"
+         + (f" (missing e.g. {missing[0]})" if missing else ""))
 
     env = config.apply_cache_env()
     line(OK, "HF_HOME", env["HF_HOME"])

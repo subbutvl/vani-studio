@@ -43,11 +43,40 @@ python -m pip install -e ".[dev]"
 
 ## FFmpeg
 
-### `[WARN] FFmpeg  FFmpeg not found`
+### `[FAIL] FFmpeg  FFmpeg not found` (or `ffprobe not found`)
 
-Copy `ffmpeg.exe` and `ffprobe.exe` into the project's `bin\` folder
-(SETUP step 6). From PR 1 on this becomes an error, because the loop extender
-needs FFmpeg.
+Copy **both** `ffmpeg.exe` and `ffprobe.exe` into the project's `bin\` folder
+(SETUP step 6). The loop extender and every export need them.
+
+### The source finds FFmpeg but `VaniStudio.exe` does not
+
+The `.exe` looks in its own `dist\VaniStudio\bin\` folder (then PATH). The
+build script copies FFmpeg there only while building, so if you added FFmpeg
+after building, run `.\scripts\build_exe.ps1` again.
+
+### "FFmpeg failed (exit code 1)" while building a loop
+
+The lines under `--- ffmpeg said ---` explain why. Common causes: the clip is
+not an audio file, or the output file is open in a player. Close the player
+and try again.
+
+## Loop extender
+
+### "is too short for a 3 s crossfade"
+
+Each clip must be at least three times the crossfade (for 3 s, at least 9 s).
+Use a longer clip or a shorter `--crossfade`.
+
+### Building a 60 or 120 minute track seems slow
+
+That is expected: a 60-minute MP3 takes about a minute on an i7 laptop,
+120 minutes about two. The percentage moves once the long track starts
+encoding.
+
+### Leftover `.partial.mp3` files or folders in `temp\`
+
+A job that crashed (not cancelled) can leave these. Delete them while the app
+is closed. `python -m vani.audio.storage --report` shows how much temp space is used.
 
 ## Models and caches
 
@@ -70,6 +99,12 @@ the default place. Vani Studio never reads from there; it only uses
   Only do this if no other app on your PC still needs those files.
 
 PR 2 adds an automatic "move it for me" option to the self-test.
+
+### `[WARN] Fonts  N of 16 found`
+
+A font file the app uses is missing from `assets\fonts\`. Run `git pull`
+(they are in Git), or see `assets\fonts\README.md`. Extra font families you
+add yourself are fine: Git ignores them.
 
 ### `[WARN] CUDA  PyTorch not installed yet`
 

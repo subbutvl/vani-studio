@@ -45,3 +45,10 @@ def test_example_registry_is_valid_json():
 
     data = json.loads((REPO_ROOT / "models" / "models_registry.example.json").read_text(encoding="utf-8"))
     assert isinstance(data["engines"], list)
+
+
+def test_font_files_are_in_repo():
+    from vani.ui.theme import FONT_FILES
+
+    missing = [f for f in FONT_FILES if not (REPO_ROOT / "assets" / "fonts" / f).is_file()]
+    assert not missing
