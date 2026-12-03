@@ -87,7 +87,12 @@ class ModelManager:
                     f"{meta.display_name} needs about {meta.est_vram_gb:.1f} GB, above the "
                     f"{self.vram_limit_gb:.1f} GB limit in Settings.")
             # Loading always happens in a worker, so importing torch here is fine (not in the UI thread).
-            status = read_vram(import_torch=device != "cpu")
+            # Voice engines run in their own process and check GPU memory there: importing
+            # torch here would only cost RAM and a CUDA context in the app.
+            out_of_process = getattr(engine, "out_of_process", False)
+            status = read_vram(import_torch=device != "cpu" and not out_of_process)
+            if out_of_process and device is None:
+                device = "cuda"
             if status.available and meta.est_vram_gb > status.free_gb:
                 raise InsufficientVramError(
                     f"{meta.display_name} needs about {meta.est_vram_gb:.1f} GB but only "

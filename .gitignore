@@ -61,3 +61,8 @@ htmlcov/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Voice helper packages (scripts/build_voice_libs.ps1)
+/voice_libs/
+# Your pronunciation fixes (vani/text/pronounce.py)
+/pronunciations.json

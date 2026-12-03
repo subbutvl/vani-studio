@@ -44,8 +44,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--selftest", action="store_true",
                         help="check Python, folders, FFmpeg and CUDA, then exit")
     parser.add_argument("--generate", metavar="PROMPT", help="generate AI clips from a text prompt")
-    parser.add_argument("--engine", default="audioldm2-base",
-                        help="audioldm2-base | audioldm2-music | musicgen-small (with --generate)")
+    parser.add_argument("--engine",
+                        help="with --generate: audioldm2-base (default) | audioldm2-music | musicgen-small; "
+                             "with --recite: indic-parler-tts (default) | indicf5")
+    parser.add_argument("--recite", metavar="TEXT",
+                        help='speak a verse: a preset name ("Gayatri mantra"), a .txt file, or the text')
+    parser.add_argument("--lang", choices=["sa", "hi", "ta"], help="language of --recite (sa, hi or ta)")
+    parser.add_argument("--voice", help="with --recite: a Parler speaker (Aryan, Jaya, Divya, ...) or an "
+                                        "IndicF5 voice (parler-jaya, or your own in models/custom/voices)")
+    parser.add_argument("--style", default="calm", help="with --recite (Parler): calm | chant | expressive | clear")
+    parser.add_argument("--takes", type=int, default=1, help="with --recite: 1-5 versions to choose from")
+    parser.add_argument("--whole-verse", action="store_true",
+                        help="with --recite: speak each verse in one go instead of half-line by half-line")
+    parser.add_argument("--speed", type=float, default=1.0,
+                        help="with --recite --engine indicf5: its own pace, 0.5-1.5 (0.85 = a little slower)")
+    parser.add_argument("--voice-helper", action="store_true", help=argparse.SUPPRESS)  # internal
     parser.add_argument("--seconds", type=float, default=20, help="clip length, 5-30 (with --generate)")
     parser.add_argument("--variations", type=int, default=1, help="1-3 (with --generate)")
     parser.add_argument("--seed", type=int)
@@ -56,7 +69,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--minutes", type=int, default=60, help=argparse.SUPPRESS)
     parser.add_argument("--version", action="version", version=f"Vani Studio {__version__}")
     raw = sys.argv[1:] if argv is None else argv
+    if raw == ["--voice-helper"]:
+        # The voice helper process (see vani/voice/helper.py). Handled before anything
+        # else is imported, so its own packages win on sys.path.
+        from vani.voice import helper  # noqa: PLC0415
+
+        return helper.main()
     _fix_std_streams(want_console=bool(raw))
+    for stream in (sys.stdout, sys.stderr):
+        # A Windows console's code page cannot show Devanagari or Tamil (file names,
+        # verses): print a ? instead of crashing.
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     args = parser.parse_args(argv)
 
     from vani.core import config, paths  # noqa: PLC0415
@@ -70,12 +96,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.generate:
         from vani.engines.audioldm2_engine import generate_cli  # noqa: PLC0415
 
-        return generate_cli(args.engine, args.generate, args.seconds, args.variations, args.seed, args.steps)
+        return generate_cli(args.engine or "audioldm2-base", args.generate, args.seconds, args.variations,
+                            args.seed, args.steps)
+
+    if args.recite:
+        if not args.lang:
+            parser.error("--recite needs --lang (sa, hi or ta)")
+        from vani.voice.recite import recite_cli  # noqa: PLC0415
+
+        return recite_cli(args.recite, args.lang, args.engine, args.voice, args.style, args.seed,
+                          args.takes, args.whole_verse, args.speed)
 
     if args.e2e:
         from vani.tools import e2e_gui  # noqa: PLC0415
 
-        return e2e_gui.main(["--minutes", str(args.minutes), "--engine", args.engine])
+        return e2e_gui.main(["--minutes", str(args.minutes), "--engine", args.engine or "audioldm2-base"])
 
     paths.ensure_dirs()
     setup_logging(console=not getattr(sys, "frozen", False))

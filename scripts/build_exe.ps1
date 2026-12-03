@@ -109,6 +109,17 @@ foreach ($rel in $Fonts) {
     if (Test-Path $lic) { Copy-Item $lic (Split-Path (Split-Path $dst)) -Force }
 }
 
+Write-Host "==> Copying the voice packages (voice_libs, Phase 2)" -ForegroundColor Cyan
+$VoiceLibs = Join-Path $Repo 'voice_libs'
+if (Test-Path $VoiceLibs) {
+    # robocopy: fast for many small files. Exit codes below 8 mean success.
+    robocopy $VoiceLibs (Join-Path $Dist 'voice_libs') /MIR /NFL /NDL /NJH /NJS /NP /XD __pycache__ | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "Copying voice_libs failed (robocopy exit $LASTEXITCODE)." }
+    $global:LASTEXITCODE = 0
+} else {
+    Write-Warning "voice_libs not found: the Mantras voices will not work in this build. Run .\scripts\build_voice_libs.ps1 first."
+}
+
 Write-Host "==> Copying the app icon" -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path (Join-Path $Dist 'assets/icons') | Out-Null
 Copy-Item (Join-Path $Repo 'assets/icons/vani.png') (Join-Path $Dist 'assets/icons') -Force

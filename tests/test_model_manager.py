@@ -104,4 +104,4 @@ def test_broken_user_registry_is_ignored(fake_exe):
     reg = fake_exe / "models" / "models_registry.json"
     reg.parent.mkdir(parents=True)
     reg.write_text("{broken", encoding="utf-8")
-    assert len(registry.list_specs()) == 3
+    assert len(registry.list_specs()) == len(registry.BUILTIN_SPECS)

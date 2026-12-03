@@ -1,0 +1,98 @@
+# Voice packages (Phase 2): installed into voice_libs\ by scripts\build_voice_libs.ps1.
+#
+# The voice helper is the app's own Python (or VaniStudioCLI.exe) with voice_libs
+# first on sys.path, so PyTorch, numpy and the rest are shared with the app.
+# This list is only what the two voices need on top: transformers 4.46 and the
+# libraries the app does not have. Installed with --no-deps: every version is pinned
+# here, tested together on 3 Dec 2026 (RTX 4050 laptop).
+#
+# pip would warn about two pins that were tested and work:
+#   protobuf 7 (descript-audiotools declares <5; sentencepiece 0.2.3 needs >=7.36),
+#   pyarrow 20 (datasets declares >=21; only IndicF5's training code imports datasets).
+
+parler_tts @ git+https://github.com/huggingface/parler-tts.git@d108732cd57788ec86bc857d99a6cabd66663d68
+f5_tts @ git+https://github.com/ai4bharat/IndicF5.git@13f7c4d627cc10111aea8fe9c0039462cacacdc7
+descript-audiotools @ git+https://github.com/descriptinc/audiotools@348ebf2034ce24e2a91a553e3171cb00c0c71678
+multiprocess==0.70.19
+absl-py==2.5.1
+aiohappyeyeballs==2.7.1
+aiohttp==3.14.5
+aiosignal==1.4.0
+argbind==0.3.9
+assoc-scan==0.1.0
+attrs==26.1.0
+boto3==1.44.18
+botocore==1.44.18
+cloudpickle==3.1.3
+cycler==0.12.1
+descript-audio-codec==1.0.0
+datasets==5.0.1
+python-dateutil==2.9.0.post0
+decorator==5.3.2
+dill==0.4.1
+docstring_parser==0.18.0
+einops==0.8.2
+einx==0.4.3
+ema-pytorch==0.8.3
+encodec==0.1.1
+ffmpy==1.0.0
+flatten-dict==0.6.0
+fonttools==4.69.1
+frozendict==2.5.1
+frozenlist==1.8.0
+googleapis-common-protos==1.76.0
+google-api-core==2.45.0
+google-auth==2.63.2
+google-cloud-core==2.8.0
+google-cloud-storage==3.17.2
+google-resumable-media==2.11.0
+protobuf==7.36.2
+httpx==0.29.0
+huggingface_hub==0.36.2
+importlib_resources==7.1.0
+jieba==0.42.1
+jmespath==1.1.0
+joblib==1.6.0
+julius==0.2.8
+kiwisolver==1.5.1
+lazy-loader==0.6
+librosa==0.11.0
+llvmlite==0.50.0
+loguru==0.8.0
+matplotlib==3.11.2
+msgpack==1.2.4
+multidict==7.2.1
+narwhals==2.30.0
+numba==0.68.1
+opentelemetry-api==1.45.3
+opentelemetry-exporter-otlp-proto-common==1.45.3
+opentelemetry-proto==1.45.3
+opentelemetry-sdk==1.45.3
+opentelemetry-semantic-conventions==0.66b3
+pandas==3.0.6
+platformdirs==4.14.9
+pooch==1.9.0
+propcache==0.5.4
+pyarrow==20.0.0
+pydub==0.25.1
+pyparsing==3.3.3
+pypinyin==0.55.0
+randomname==0.2.1
+s3transfer==0.19.3
+sentencepiece==0.2.3
+six==1.17.0
+scikit-learn==1.9.1
+tensorboard==2.20.0
+threadpoolctl==3.8.0
+tokenizers==0.20.3
+torch-einops-utils==0.2.10
+torchaudio==2.11.1
+torchdiffeq==0.2.5
+transformers==4.46.1
+vocos==0.1.0
+wandb==0.31.3
+win32_setctime==1.2.1
+x-transformers==2.33.1
+xxhash==4.1.0
+yarl==1.25.1
+

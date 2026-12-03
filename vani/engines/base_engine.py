@@ -55,6 +55,25 @@ class GenerationResult:
     meta: dict = field(default_factory=dict)
 
 
+@dataclass
+class TtsRequest:
+    """Speak one piece of text (a segment or a whole verse) in one voice."""
+
+    text: str
+    lang: str                  # "sa" | "hi" | "ta"
+    voice: str | None = None   # Parler speaker name, or an IndicF5 reference voice id
+    style: str = "calm"        # Parler delivery preset (see parler_engine.STYLES)
+    seed: int | None = None
+    speed: float = 1.0         # IndicF5 only: its own pace control (0.5-1.5); Parler uses style words
+
+
+@dataclass
+class TtsResult:
+    wav_path: Path             # 44.1 kHz stereo WAV
+    seconds: float
+    meta: dict = field(default_factory=dict)
+
+
 class BaseEngine(ABC):
     def __init__(self, spec: EngineSpec) -> None:
         self.spec = spec

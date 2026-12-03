@@ -77,6 +77,18 @@ def run(out: Callable[[str], None] = print) -> int:
     status, detail = _cuda_report()
     line(status, "CUDA", detail)
 
+    # Phase 2 voices: optional, so WARN (never FAIL) when something is missing.
+    libs = paths.voice_libs_dir()
+    line(OK if libs.is_dir() else WARN, "Voice packages",
+         str(libs) if libs.is_dir() else f"{libs} missing: mantra voices will not work "
+         r"(build it with scripts\build_voice_libs.ps1)")
+    from vani.tools import download_models as dm  # noqa: PLC0415  (no network, no AI imports)
+
+    missing_voices = [m.engine_id for m in dm.PHASE2_MODELS if not dm.is_downloaded(m)]
+    line(WARN if missing_voices else OK, "Voice models",
+         "Indic Parler-TTS and IndicF5 downloaded" if not missing_voices else
+         f"not downloaded: {', '.join(missing_voices)} (python -m vani.tools.download_models phase2)")
+
     dup = paths.default_hf_cache()
     if dup.exists() and dup.resolve() != paths.hf_home().resolve():
         models_there = list((dup / "hub").glob("models--*")) if (dup / "hub").is_dir() else []
