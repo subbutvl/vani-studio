@@ -1,7 +1,9 @@
 # Troubleshooting
 
 Find the message you see, then follow the fix. Run `python -m vani.app --selftest`
-(or `VaniStudio.exe --selftest`) first: it checks most of these for you.
+(or `VaniStudioCLI.exe --selftest` for the built app) first: it checks most of
+these for you. In the app window, every error has a **Copy details** button,
+and the full text is also in `logsani.log`.
 
 This page grows with every PR.
 
@@ -174,6 +176,49 @@ A 20 s AudioLDM 2 clip at 100 steps takes about a minute on an RTX 4050 Laptop.
 Plug the laptop in: on battery, Windows slows the GPU down a lot. Use fewer
 `--steps` (for example 50) for quick drafts.
 
+## The app window
+
+### The window does not open, or closes at once
+
+Run the console twin, which prints the reason:
+
+```powershell
+.\dist\VaniStudio\VaniStudioCLI.exe --smoke
+```
+
+From source, run `python -m vani.app --smoke`. The last lines name the error;
+`logsani.log` has the same text. A missing `PySide6` means the venv is not
+turned on (see the first section).
+
+### An engine says "(not downloaded)"
+
+Its model is not in the models folder yet. Open **Settings**, press **Download
+missing models**, and wait for it to finish (or see [MODELS.md](MODELS.md)).
+If you moved the models folder, check **Settings > Models folder** and restart.
+
+### Generate seems stuck on "Loading the model"
+
+The first load of each model reads about 4 GB from disk and takes 10 to 30
+seconds (longer from a slow USB drive). Switching engines loads the other model.
+The log at the bottom (`Ctrl+L`) shows each step.
+
+### "Waiting for the GPU (another job is using it)"
+
+Only one AI job runs at a time, so a 6 GB GPU never runs out of memory. The
+new one starts by itself when the first ends.
+
+### Play does nothing
+
+Windows needs its media components. On Windows 11 N editions, install the
+**Media Feature Pack** (Settings > Apps > Optional features). The clip is still
+saved and usable.
+
+### The window looks plain (no Fraunces headings)
+
+The fonts are missing from `assets\fonts\`. The self-test shows
+`[WARN] Fonts`; see [assets/fonts/README.md](../assets/fonts/README.md).
+For the built app, rebuild after adding them.
+
 ## The .exe
 
 ### `VaniStudio.exe` is not found after the build
@@ -181,6 +226,21 @@ Plug the laptop in: on battery, Windows slows the GPU down a lot. Use fewer
 The build failed. Scroll up in the build window for the first red line. Most
 often the venv is not active or `pyinstaller` is missing: rerun
 `python -m pip install -e ".[dev]"`.
+
+### `VaniStudio.exe --selftest` prints nothing
+
+`VaniStudio.exe` is the window app, and Windows gives window apps no console
+text. Use the console twin in the same folder:
+
+```powershell
+.\dist\VaniStudio\VaniStudioCLI.exe --selftest
+```
+
+### My clips disappeared from `dist\VaniStudio\` after a rebuild
+
+The build keeps `soundscapes\`, `outputs\` and `logs\`. If a build failed
+halfway, they are waiting in `dist\_kept\` and come back with the next
+successful build.
 
 ### Windows SmartScreen says "Windows protected your PC"
 

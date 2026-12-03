@@ -12,7 +12,8 @@ EXCLUDES = [
     "tkinter", "matplotlib", "pytest", "_pytest", "pytestqt", "IPython", "jupyter",
     "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtWebEngineQuick",
     "PySide6.Qt3DCore", "PySide6.Qt3DRender", "PySide6.Qt3DExtras",
-    "PySide6.QtQuick", "PySide6.QtQuick3D", "PySide6.QtQml",
+    "PySide6.QtQuick", "PySide6.QtQuick3D", "PySide6.QtQml", "PySide6.QtPdf", "PySide6.QtCharts",
+    "PySide6.QtDataVisualization", "PySide6.QtSql", "PySide6.QtTest", "PySide6.QtDesigner",
     "torchvision", "torchaudio", "tensorflow", "jax", "flax", "onnxruntime",
     "torch.utils.tensorboard", "sklearn", "pandas",
 ]
@@ -64,14 +65,30 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 
-exe = EXE(
+# Two launchers share one _internal folder (no extra disk):
+#   VaniStudio.exe     windowed: the app people double-click
+#   VaniStudioCLI.exe  console:  --selftest, --generate, --smoke with visible output
+icon = REPO / "assets" / "icons" / "vani.ico"
+icon = str(icon) if icon.is_file() else None
+exe_gui = EXE(
     pyz,
     a.scripts,
     [],
     exclude_binaries=True,
     name="VaniStudio",
-    console=True,  # command-line modes for now (--selftest, --generate). PR 3 switches to windowed.
+    console=False,
+    icon=icon,
+    upx=False,
+)
+exe_cli = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="VaniStudioCLI",
+    console=True,
+    icon=icon,
     upx=False,
 )
 
-coll = COLLECT(exe, a.binaries, a.datas, name="VaniStudio", upx=False)
+coll = COLLECT(exe_gui, exe_cli, a.binaries, a.datas, name="VaniStudio", upx=False)

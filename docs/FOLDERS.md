@@ -10,8 +10,9 @@ D:\OrganizedProjects\AI-Experiments\vani-studio\     <- the Git repo (github.com
   tests\            automated tests                           [in Git]
   docs\             these guides                              [in Git]
   packaging\        PyInstaller spec for the .exe             [in Git]
-  scripts\          build_exe.ps1                             [in Git]
+  scripts\          build_exe.ps1 and helper scripts          [in Git]
   assets\fonts\     free UI fonts; the 16 used files           [in Git; extra fonts you add are ignored]
+  assets\icons\     app icon (vani.ico, vani.png)              [in Git]
   models\           ALL AI models, one copy only              [NOT in Git]
     hf\             Hugging Face downloads (HF_HOME)
     torch\          PyTorch cache (TORCH_HOME)
@@ -42,7 +43,8 @@ time you run `python -m vani.app --selftest`.
 | `tests\` | Checks that the code works (`python -m pytest`) | Developers | No |
 | `docs\` | Beginner guides | Developers | No |
 | `packaging\` | Instructions for building the `.exe` | Developers | No |
-| `scripts\` | Helper scripts, such as `build_exe.ps1` | Developers | No |
+| `scripts\` | Helper scripts: `build_exe.ps1`, `screenshots.py`, `e2e_gui.py`, `make_icon.py` | Developers | No |
+| `assets\icons\` | The app icon | Already in Git | No |
 | `assets\fonts\` | Font files for the app window | Already in Git | Only extra fonts you added yourself |
 | `models\` | AI model weights, many GB | The model download (PR 2) | Only to free space; models re-download |
 | `models\custom\` | Your own models | You | Yes, if you remove their registry entry |

@@ -57,6 +57,8 @@ def friendly_error(exc: BaseException) -> tuple[str, str]:
         msg = "FFmpeg could not process the audio. Copy the details into an issue or check TROUBLESHOOTING.md."
     elif name == "JobCancelled":
         msg = "The job was cancelled."
+    elif isinstance(exc, ValueError) and text:
+        msg = text  # our own checks raise ValueError with a sentence meant for the user
     else:
         msg = f"Something went wrong: {text or name}"
     return msg, details

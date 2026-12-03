@@ -256,14 +256,48 @@ dropped connections on the target network), records finished models in
 present. `storage.adopt_default_cache()` / `--adopt-default-cache` moves models
 from `~/.cache/huggingface/hub` into `models/hf/hub`.
 
-## 1.8 Dark shell + main window — PR 0 (tokens), PR 3
+## 1.8 Dark shell + main window — Frozen (PR 3)
 
-Files: `vani/app.py`, `vani/ui/theme.py`, `vani/ui/main_window.py`.
+Files: `vani/app.py`, `vani/ui/theme.py`, `vani/ui/main_window.py`, `vani/ui/widgets.py`.
 
-- `app.py` (PR 0): `--selftest`, `--version`. PR 3 adds the window and `--smoke`.
-- `theme.py` (PR 0/1): `Palette` dataclass, `PALETTE`, `RADIUS_PX = 4`,
-  `PROGRESS_RADIUS_PX = 2`, `BORDER_PX = 1`, `FONT_FILES` (the 16 fonts kept in Git). PR 3 adds `load_fonts()` and
-  `apply_dark(app)` (Fusion + QPalette + generated QSS).
+```python
+# app.py
+main(argv=None) -> int
+#   no flags: paths.ensure_dirs(); setup_logging(); config.apply_cache_env(); run_app()
+#   --selftest | --generate PROMPT [--engine --seconds --variations --seed --steps] | --smoke | --version
+#   The windowed exe has no stdout: CLI flags attach to the parent console, else streams go to devnull.
+
+# theme.py  (no Qt import at module level)
+Palette, PALETTE, RADIUS_PX = 4, PROGRESS_RADIUS_PX = 2, BORDER_PX = 1, FONT_FILES
+FONT_UI, FONT_HEADING, FONT_MONO, FONT_TAMIL, FONT_DEVANAGARI   # family tuples, Windows fallback last
+UI_PX = 13, SMALL_PX = 12, HEADING_PX = 24, SUBHEADING_PX = 17, MONO_PX = 12, SCRIPT_PX = 16
+load_fonts(scripts=False) -> list[str]   # missing files; Tamil/Devanagari only with scripts=True,
+                                         # Inter only if Plus Jakarta Sans is missing (start-up RAM)
+build_qss(palette=PALETTE) -> str        # every colour comes from the palette (tested)
+apply_dark(app) -> list[str]             # Fusion + QPalette + QSS + app font
+ui_font(px, weight), heading_font(px), mono_font(px), set_line_height(edit, 165), add_shadow(widget)
+# Variants by property: QPushButton[role=primary|secondary|danger|preset],
+# QLabel[role=heading|subheading|muted|mono|warning|error], QFrame[role=card];
+# objectNames: nav, brand, brandSub, page, log.
+
+# widgets.py
+set_role(w, role), label(text, role, wrap), button(text, role, tooltip), card() -> (QFrame, layout)
+ErrorDialog(title, message, details)     # Show details / Copy details
+show_error(parent, title, exc=None, message="", details="") -> ErrorDialog   # uses friendly_error, non-blocking
+JobPanel(pausable=True)                  # bar, stage, elapsed; signals pause_clicked, cancel_clicked
+QtLogBridge()                            # logging.Handler -> .signal.message(str) on the UI thread
+
+# main_window.py
+PAGES = ("Soundscapes", "Loop Extender", "Settings")
+MainWindow(runner=None, model_manager_factory=None)
+  .nav, .stack, .page(i), .soundscape, .loop, .settings   # pages built on first show
+  .log_view (dock, Ctrl+L), status bar: job_label, engine_label, vram_label, disk_label (every 2 s)
+  closeEvent: asks before cancelling running jobs; releases the loaded model
+run_app(argv, smoke_seconds=None) -> int  # smoke: RSS < 120 MB and torch not imported -> 0
+```
+
+Rules: the window never imports torch (VRAM is read with `read_vram()` and shows
+"GPU: idle" until a worker has loaded a model). Ctrl+1/2/3 switch pages.
 
 Olive Garden tokens: bg.editor `#1F2218`, bg.window `#2C3022`, bg.surface
 `#363A2B`, border `#675B47`, accent.secondary `#848D70`, accent.primary
@@ -271,16 +305,45 @@ Olive Garden tokens: bg.editor `#1F2218`, bg.window `#2C3022`, bg.surface
 danger `#D9822B`. Fonts: Fraunces, Plus Jakarta Sans, Noto Serif Tamil,
 Noto Serif Devanagari, JetBrains Mono (static .ttf in `assets/fonts/`).
 
-## 1.9 Soundscape, Loop and Settings tabs — Stub (PR 3)
+## 1.9 Soundscape, Loop and Settings tabs — Frozen (PR 3)
 
 Files: `vani/ui/soundscape_tab.py`, `vani/ui/loop_tab.py`, `vani/ui/settings_dialog.py`.
 
-## 1.10 PyInstaller build — PR 0 (skeleton), completed in PR 3
+```python
+# soundscape_tab.py
+PRESETS: tuple[Preset(name, prompt, engine), ...]   # Rain, Flowing stream, Forest wind, Tanpura, Flute, Singing bowl
+SoundscapeTab(runner, model_manager_factory=None)
+  signals: send_to_loop(list[Path]), engine_in_use(str)
+  generate()      # GPU job: ModelManager.acquire inside the worker, synthesize(..., job_id) -> temp/<job>/
+  cancel(), save_row(row) -> Path, save_all() -> list[Path]   # copies to soundscapes/{engine}_{seed}_{name}
+  toggle_play(path), stop_playback(), shutdown()              # QtMultimedia, loaded on first Play
+  # unsaved clips in temp/ are removed on the next Generate, on cancel and on close (auto_purge_temp)
+
+# loop_tab.py
+LoopTab(runner)
+  add_clips(paths), clips(), clear_clips(), set_cover(path|None), output_path(), build(), cancel()
+  # CPU job: extend_loop -> tag_mp3 (title, cover) -> export_still_mp4 when "Also export MP4"
+  # outputs/<Title>_<N>min.mp3, then _2, _3 ...: a finished file is never overwritten
+safe_stem(text), unique_path(path)
+
+# settings_dialog.py
+SettingsPage(runner)   # signal saved()
+  load(), save() -> bool        # models_dir (restart needed), outputs_dir, vram_limit_gb, auto_purge_temp, offline
+  refresh_storage()             # PHASE1_MODELS status, sizes, other models, temp use, free disk
+  download_missing(), cancel_download(), clear_temp()
+```
+
+Every failure reaches the user through `show_error` (plain message + Copy details).
+Buttons that would start a second job of the same kind are disabled while one runs.
+
+## 1.10 PyInstaller build — Frozen (PR 3)
 
 Files: `packaging/vani.spec`, `packaging/launcher.py`, `scripts/build_exe.ps1`.
-Onedir, name `VaniStudio`. Excludes tkinter, matplotlib, test packages,
-QtWebEngine, Qt3D, QtQuick/QML. `datas` never includes `models/`. Post-build
-writes `dist/VaniStudio/config.json` (`models_dir` → repo `models/`), creates
-runtime folders, copies `bin/ffmpeg.exe` + `ffprobe.exe` and the `FONT_FILES`
-(+ OFL licences) to `assets/fonts/`, runs `--selftest`.
-PR 0 builds a console app; PR 3 switches to windowed and adds `--smoke`.
+Onedir `dist/VaniStudio/` with two launchers sharing `_internal/`:
+`VaniStudio.exe` (windowed) and `VaniStudioCLI.exe` (console, for `--selftest`,
+`--generate`, `--smoke`). Excludes tkinter, matplotlib, test packages,
+QtWebEngine, Qt3D, QtQuick/QML, QtPdf, QtCharts, QtSql and more. `datas` never
+includes `models/`. Post-build writes `config.json` (`models_dir` → repo
+`models/`), creates runtime folders, copies FFmpeg, `FONT_FILES` (+ OFL) and
+`assets/icons/vani.png`, then runs `VaniStudioCLI.exe --selftest` and `--smoke`.
+A rebuild keeps `soundscapes/`, `outputs/` and `logs/` (parked in `dist/_kept/`).
